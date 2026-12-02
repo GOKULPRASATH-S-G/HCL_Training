@@ -66,7 +66,7 @@ public class Main {
 
                 result.ifPresentOrElse(
                                 s -> System.out.println("Student Found: " + s),
-                                () -> System.out.println("Student not found"));
+                                () -> System.out.println("No Student record found"));
 
                 System.out.println("\n=== Student Reports ===");
 
