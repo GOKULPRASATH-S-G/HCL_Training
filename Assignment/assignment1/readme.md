@@ -1,43 +1,34 @@
-# Assignment 1 – Modern Java (Java 8–21)
+# Assignment 1 — Functional Interfaces
 
-## Student Marks Analysis System
+## Problem statement
 
-### 1. Introduction
-The Student Marks Analysis System is a Java application developed using modern Java features. It stores student details, identifies passed students, calculates statistics, searches for students and generates reports with grades.
+1. Create a Student class or record with student ID, name, and marks. Store at least ten students in a collection.
+2. Use Predicate to filter students who scored 50 or above.
+3. Use Function to convert each student into a display string.
+4. Use Consumer to print the result.
 
-### 2. Functional Interfaces Used
+## Implementation
 
-**Predicate:**
-Predicate is a functional interface used to check a condition and return a Boolean value. In this project, it is used to identify students who scored 50 or above.
+- `Student.java` defines a Java record containing the student ID, name, and marks.
+- `Main.java` stores ten student records in a `List`.
+- `Predicate<Student>` checks whether marks are at least 50.
+- `Function<Student, String>` converts each student into a display string.
+- `Consumer<Student>` prints the formatted details.
+- A stream filters the students and sends each passed student to the Consumer.
 
-**Function:**
-Function is used to transform one value into another. Here, it converts student details into a formatted display string containing student ID, name and marks.
+## Sample output
 
-**Consumer:**
-Consumer accepts a value and performs an operation without returning anything. It is used to print the formatted student details.
+```text
+Students who scored 50 or above:
+101 | Arun | Marks: 85.0
+103 | Karthik | Marks: 92.0
+104 | David | Marks: 65.0
+106 | Raj | Marks: 78.0
+107 | Vijay | Marks: 55.0
+108 | Ajay | Marks: 95.0
+110 | Hari | Marks: 70.0
+```
 
-### 3. Stream API Operations
+## Learning reflection
 
-Stream API is used to process student records efficiently without writing lengthy loops.
-
-The following operations are implemented:
-
-- `filter()` – Filters students based on their marks.
-- `map()` – Converts student objects into display strings.
-- `forEach()` – Prints the student details.
-- `count()` – Calculates the total number of passed students.
-- `mapToDouble()` – Extracts marks for numerical calculations.
-- `max()` – Finds the highest mark.
-- `average()` – Calculates the average marks.
-
-### 4. Optional
-
-Optional is used to handle student searches safely. The application searches for a student using their ID and displays the student details if found. Otherwise, it displays a student-not-found message.
-
-### 5. Text Blocks and Switch Expressions
-
-Text Blocks are used to generate formatted multiline student reports. Switch Expressions are used to assign grades based on student marks.
-
-### 6. Conclusion
-
-This project helped me understand and implement modern Java features such as Records, Lambda Expressions, Functional Interfaces, Stream API, Optional, Text Blocks and Switch Expressions. It also improved my understanding of collection processing and functional programming in Java.
+This assignment demonstrates how Java functional interfaces can represent small operations. Predicate is used for a condition, Function transforms a value, and Consumer performs an action without returning a value.
