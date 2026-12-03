@@ -1,0 +1,13 @@
+# Java compiled files
+*.class
+
+# Maven output
+target/
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+
+# Logs
+*.log
