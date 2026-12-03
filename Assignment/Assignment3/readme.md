@@ -1,4 +1,4 @@
-# Assignment 2 --- Git Fundamentals and Collaboration
+# Assignment 3 --- Git Fundamentals and Collaboration
 
 ## Project
 
@@ -8,7 +8,7 @@ Java features such as records, predicates, functions, consumers,
 streams, optional values, text blocks, and switch expressions.
 
 Repository:
-[HCL_Training](https://github.com/GOKULPRASATH-S-G/HCL_Training)
+[HCL_Training](https://github.com/GOKULPRASATH-S-G/HCL_Training/tree/main/Assignment)
 
 Project location in the repository:
 
@@ -139,7 +139,7 @@ git pull origin main
 
 ## Submission Evidence
 
-Screenshots can be included for:
+Screenshots included :
 
 -   Branch list showing the feature branches
 -   Commit graph showing the project and feature commits
@@ -147,10 +147,4 @@ Screenshots can be included for:
 -   Conflict markers before resolution and the resolved file
 -   Successful `git push` and `git pull` outputs
 
-## Important Note on the Current Repository State
 
-The merge-conflict resolution commit `efabe05` was created on
-`conflict-branch-b`. The transcript shows that `main` was pushed
-successfully at commit `f68bd11`; the conflict-resolution branch was not
-shown as merged into `main` or pushed. The conflict demonstration is
-present in the local branch history.
