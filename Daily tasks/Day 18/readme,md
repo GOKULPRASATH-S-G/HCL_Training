@@ -1,0 +1,26 @@
+# Day 18 – Relational Database Concepts: Normalization Workshop
+
+## Objective
+Normalize a college registration table from an unstructured format to Third Normal Form (3NF) and create an ER diagram.
+
+## Concepts Covered
+- Database tables and relationships
+- Primary, candidate and foreign keys
+- One-to-One, One-to-Many and Many-to-Many relationships
+- Normalization: 1NF, 2NF and 3NF
+- Partial and transitive dependencies
+- Data anomalies
+- ER diagrams and cardinality
+
+## Features
+1. Create a college registration spreadsheet.
+2. Convert the original table into 1NF.
+3. Remove partial dependencies to achieve 2NF.
+4. Remove transitive dependencies to achieve 3NF.
+5. Create Student, Course, Faculty and Registration tables.
+6. Identify primary and foreign keys.
+7. Draw an ER diagram showing relationships and cardinalities.
+
+## Technologies
+- Microsoft Excel
+- diagrams.net
