@@ -1,0 +1,12 @@
+### Stack Trace Analysis
+
+**Exception type:** `java.lang.ArithmeticException`
+
+**Error message:** `/ by zero`
+
+**Likely source:** The program attempted to divide 10 by a variable named `divisor`, whose value was 0.
+
+**Source location:** `Main.java`, inside the `main()` method.
+
+**Next debugging step:** Open the source file at the line number shown in the stack trace, inspect the value of `divisor`, and correct the division logic to prevent division by zero.
+

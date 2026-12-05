@@ -1,0 +1,20 @@
+### Debugging Report – Logical Defect
+
+**Problem identified:** The `calculateTotal()` method returned an incorrect total amount.
+
+**Debugging process:**
+1. Set a breakpoint at the calculation statement in `Main.java`.
+2. Started the Java debugger.
+3. Inspected the local variables using the Variables panel.
+4. Confirmed `price = 1000` and `quantity = 5`.
+5. Used Step Into to inspect the `calculateTotal()` method.
+6. Found that the method used addition (`+`) instead of multiplication (`*`).
+
+**Incorrect result:** 1005
+
+**Expected result:** 5000
+
+**Cause:** Incorrect arithmetic operator in the calculation method.
+
+**Correction:** Replace the addition operator with multiplication.
+
