@@ -1,0 +1,20 @@
+DAY 23 - SQL VALIDATION RESULTS
+
+Practical 1: Customer Order Report
+Expected Records: 5
+Actual Records: 5
+Status: PASS
+
+Practical 2: Customers Without Orders
+Expected Records: 1
+Customer: Rahul
+Status: PASS
+
+Practical 3: Completed Order Revenue
+
+Arun  - 7000
+Divya - 6000
+
+Expected Records: 2
+Actual Records: 2
+Status: PASS

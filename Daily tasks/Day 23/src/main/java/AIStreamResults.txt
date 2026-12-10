@@ -1,0 +1,16 @@
+DAY 23 - JAVA STREAM RESULTS
+
+Practical 1: Filter and Sort Products
+
+Keyboard - 1500.0
+Laptop - 55000.0
+
+Practical 2: Product Count by Category
+
+Electronics : 4
+Furniture : 2
+
+Practical 3: Average Price by Category
+
+Electronics : 17325.0
+Furniture : 5750.0
