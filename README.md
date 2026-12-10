@@ -14,6 +14,10 @@ These tasks cover the concepts discussed during the sessions and are added regul
 
 The `Project` folder contains the main project developed during the training. It includes the source code and related files used while building and improving the application.
 
+### Assignment
+
+The `Assignment` folder contains the assignments provided as part of the HCL training program.These assignments help apply the concepts learned during the training sessions through practical coding exercises, problem-solving tasks, and hands-on implementations.
+
 ## Technologies
 
 The technologies used in this repository depend on the particular task or project. The training work mainly focuses on:
