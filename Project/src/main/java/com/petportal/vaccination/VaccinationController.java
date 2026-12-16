@@ -1,0 +1,54 @@
+package com.petportal.vaccination;
+
+import com.petportal.vaccination.VaccineScheduleStrategy.VaccineDose;
+import com.petportal.vaccination.dto.VaccinationDtos.RecordVaccinationRequest;
+import com.petportal.vaccination.dto.VaccinationDtos.VaccinationResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import jakarta.validation.Valid;
+import java.net.URI;
+import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class VaccinationController {
+
+    private final VaccinationService vaccinationService;
+
+    public VaccinationController(VaccinationService vaccinationService) {
+        this.vaccinationService = vaccinationService;
+    }
+
+    /** FR6: vet records a vaccine dose. */
+    @Operation(summary = "Record a vaccination dose for a pet")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Vaccination recorded"),
+            @ApiResponse(responseCode = "400", description = "Invalid pet ID or request body"),
+            @ApiResponse(responseCode = "404", description = "Pet or vet not found")
+    })
+    @PostMapping("/api/v1/pets/{petId}/vaccinations")
+    public ResponseEntity<VaccinationResponse> record(@PathVariable Long petId,
+            @Valid @RequestBody RecordVaccinationRequest request) {
+        VaccinationResponse created = vaccinationService.record(petId, request);
+        return ResponseEntity.created(URI.create("/api/v1/pets/" + petId + "/vaccinations/" + created.id()))
+                .body(created);
+    }
+
+    /** The species-specific planned protocol (Strategy pattern). */
+    @Operation(summary = "Get planned vaccination schedule for a pet")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Planned schedule returned"),
+            @ApiResponse(responseCode = "400", description = "Invalid pet ID"),
+            @ApiResponse(responseCode = "404", description = "Pet not found")
+    })
+    @GetMapping("/api/v1/pets/{petId}/vaccination-schedule")
+    public List<VaccineDose> schedule(@PathVariable Long petId) {
+        return vaccinationService.schedule(petId);
+    }
+}

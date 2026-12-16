@@ -1,0 +1,1095 @@
+openapi: 3.0.1
+info:
+  title: OpenAPI definition
+  version: v0
+servers:
+- url: http://localhost
+  description: Generated server url
+paths:
+  /api/v1/pets:
+    get:
+      tags:
+      - pet-controller
+      summary: List and filter pets with pagination
+      operationId: list
+      parameters:
+      - name: species
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - DOG
+          - CAT
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "400":
+          description: Invalid filter or pagination parameter
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PagePetResponse"
+        "200":
+          description: Page of matching pets
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PagePetResponse"
+    post:
+      tags:
+      - pet-controller
+      summary: Create a new pet listing
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePetRequest"
+        required: true
+      responses:
+        "400":
+          description: Invalid request body or validation error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PetResponse"
+        "201":
+          description: Pet created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PetResponse"
+        "404":
+          description: Shelter not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PetResponse"
+  /api/v1/pets/{petId}/visits:
+    get:
+      tags:
+      - clinic-controller
+      summary: List visit history for a pet
+      operationId: visits
+      parameters:
+      - name: petId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: Pet not found
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VisitResponse"
+        "400":
+          description: Invalid pet ID
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VisitResponse"
+        "200":
+          description: Visit history returned
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VisitResponse"
+    post:
+      tags:
+      - clinic-controller
+      summary: Record medical visit notes for a pet
+      operationId: recordVisit
+      parameters:
+      - name: petId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordVisitRequest"
+        required: true
+      responses:
+        "400":
+          description: Invalid pet ID or request body
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/VisitResponse"
+        "404":
+          description: Pet or vet not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/VisitResponse"
+        "201":
+          description: Visit recorded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/VisitResponse"
+  /api/v1/pets/{petId}/vaccinations:
+    post:
+      tags:
+      - vaccination-controller
+      summary: Record a vaccination dose for a pet
+      operationId: record
+      parameters:
+      - name: petId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordVaccinationRequest"
+        required: true
+      responses:
+        "400":
+          description: Invalid pet ID or request body
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/VaccinationResponse"
+        "404":
+          description: Pet or vet not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/VaccinationResponse"
+        "201":
+          description: Vaccination recorded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/VaccinationResponse"
+  /api/v1/appointments:
+    post:
+      tags:
+      - clinic-controller
+      summary: Book a vet appointment for an owned pet
+      operationId: book
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookAppointmentRequest"
+        required: true
+      responses:
+        "400":
+          description: Invalid request body or validation error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AppointmentResponse"
+        "403":
+          description: Caller does not own the pet
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AppointmentResponse"
+        "409":
+          description: Vet already booked for that slot
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AppointmentResponse"
+        "201":
+          description: Appointment booked
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AppointmentResponse"
+        "404":
+          description: Pet or vet not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AppointmentResponse"
+  /api/v1/adoptions:
+    get:
+      tags:
+      - adoption-controller
+      summary: List adoption applications with optional status filter
+      operationId: list_1
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - SUBMITTED
+          - UNDER_REVIEW
+          - HOME_VISIT_SCHEDULED
+          - APPROVED
+          - REJECTED
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: Page of adoption applications
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageApplicationResponse"
+        "400":
+          description: Invalid status or pagination parameter
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageApplicationResponse"
+    post:
+      tags:
+      - adoption-controller
+      summary: Submit an adoption application
+      operationId: submit
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitApplicationRequest"
+        required: true
+      responses:
+        "400":
+          description: Invalid request body or validation error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "404":
+          description: Pet not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "201":
+          description: Application submitted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "409":
+          description: Pet is not open for adoption
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+  /api/v1/adoptions/{id}/review:
+    post:
+      tags:
+      - adoption-controller
+      summary: Start review of an adoption application
+      operationId: startReview
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Application moved to review
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "400":
+          description: Invalid application ID
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "404":
+          description: Application not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "409":
+          description: Invalid application state transition
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+  /api/v1/adoptions/{id}/reject:
+    post:
+      tags:
+      - adoption-controller
+      summary: Reject an adoption application
+      operationId: reject
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "400":
+          description: Invalid application ID
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "409":
+          description: Application already decided
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "404":
+          description: Application not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "200":
+          description: Application rejected
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+  /api/v1/adoptions/{id}/home-visits:
+    post:
+      tags:
+      - adoption-controller
+      summary: Schedule a home visit for an application
+      operationId: scheduleHomeVisit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleHomeVisitRequest"
+        required: true
+      responses:
+        "400":
+          description: Invalid request body or application ID
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "200":
+          description: Home visit scheduled
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "409":
+          description: Invalid application state or pet already adopted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "404":
+          description: Application not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+  /api/v1/adoptions/{id}/approve:
+    post:
+      tags:
+      - adoption-controller
+      summary: Approve an adoption application
+      operationId: approve
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "400":
+          description: Invalid application ID
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "200":
+          description: Adoption approved
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "404":
+          description: Application not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "409":
+          description: Invalid state or concurrent adoption conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+  /api/v1/reports/adoptions/summary:
+    get:
+      tags:
+      - report-controller
+      summary: Get adoption summary statistics
+      operationId: adoptionSummary
+      responses:
+        "200":
+          description: Adoption summary returned
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AdoptionSummary"
+  /api/v1/pets/{petId}/visits/page:
+    get:
+      tags:
+      - clinic-controller
+      summary: List paginated visit history for a pet
+      operationId: visitsPage
+      parameters:
+      - name: petId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "400":
+          description: Invalid pet ID or pagination parameter
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageVisitResponse"
+        "404":
+          description: Pet not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageVisitResponse"
+        "200":
+          description: Page of visit records returned
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageVisitResponse"
+  /api/v1/pets/{petId}/vaccination-schedule:
+    get:
+      tags:
+      - vaccination-controller
+      summary: Get planned vaccination schedule for a pet
+      operationId: schedule
+      parameters:
+      - name: petId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: Pet not found
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VaccineDose"
+        "200":
+          description: Planned schedule returned
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VaccineDose"
+        "400":
+          description: Invalid pet ID
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VaccineDose"
+  /api/v1/pets/{id}:
+    get:
+      tags:
+      - pet-controller
+      summary: Get pet details by ID
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: Pet not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PetResponse"
+        "400":
+          description: Invalid pet ID
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PetResponse"
+        "200":
+          description: Pet found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PetResponse"
+  /api/v1/adoptions/{id}/certificate:
+    get:
+      tags:
+      - adoption-controller
+      summary: Get adoption certificate for an approved application
+      operationId: certificate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "409":
+          description: Application is not approved
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CertificateResponse"
+        "400":
+          description: Invalid application ID
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CertificateResponse"
+        "200":
+          description: Adoption certificate issued
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CertificateResponse"
+        "404":
+          description: Application not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CertificateResponse"
+components:
+  schemas:
+    CreatePetRequest:
+      required:
+      - birthDate
+      - name
+      - shelterId
+      - species
+      type: object
+      properties:
+        name:
+          maxLength: 120
+          minLength: 0
+          type: string
+          example: Bruno
+        species:
+          type: string
+          example: DOG
+          enum:
+          - DOG
+          - CAT
+        breed:
+          maxLength: 80
+          minLength: 0
+          type: string
+          example: Labrador mix
+        birthDate:
+          type: string
+          format: date
+          example: 2023-03-01
+        shelterId:
+          type: integer
+          format: int64
+          example: 1
+        adoptionFee:
+          type: number
+          example: 150.0
+        traits:
+          maxItems: 10
+          minItems: 0
+          type: array
+          example:
+          - friendly
+          - energetic
+          items:
+            type: string
+            example: "[\"friendly\",\"energetic\"]"
+        photoUrl:
+          maxLength: 500
+          minLength: 0
+          type: string
+          example: https://example.org/pets/bruno.jpg
+    PetResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        species:
+          type: string
+          enum:
+          - DOG
+          - CAT
+        breed:
+          type: string
+        birthDate:
+          type: string
+          format: date
+        adoptionFee:
+          type: number
+        status:
+          type: string
+        shelterId:
+          type: integer
+          format: int64
+        photoUrl:
+          type: string
+        traits:
+          uniqueItems: true
+          type: array
+          items:
+            type: string
+    RecordVisitRequest:
+      required:
+      - notes
+      - vetId
+      type: object
+      properties:
+        vetId:
+          type: integer
+          format: int64
+          example: 1
+        notes:
+          maxLength: 4000
+          minLength: 0
+          type: string
+          example: Healthy weight and clear lungs
+    VisitResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        petId:
+          type: integer
+          format: int64
+        vetId:
+          type: integer
+          format: int64
+        notes:
+          type: string
+        visitedAt:
+          type: string
+          format: date-time
+    RecordVaccinationRequest:
+      required:
+      - administeredOn
+      - vaccineName
+      - vetId
+      type: object
+      properties:
+        vetId:
+          type: integer
+          format: int64
+          example: 1
+        vaccineName:
+          maxLength: 120
+          minLength: 0
+          type: string
+          example: DHPP
+        administeredOn:
+          type: string
+          format: date
+          example: 2026-12-01
+        nextDueOn:
+          type: string
+          format: date
+          example: 2027-12-01
+        nextDueOnValid:
+          type: boolean
+    VaccinationResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        petId:
+          type: integer
+          format: int64
+        vaccineName:
+          type: string
+        administeredOn:
+          type: string
+          format: date
+        nextDueOn:
+          type: string
+          format: date
+        reminderSentAt:
+          type: string
+          format: date-time
+    BookAppointmentRequest:
+      required:
+      - ownerId
+      - petId
+      - reason
+      - scheduledAt
+      - vetId
+      type: object
+      properties:
+        petId:
+          type: integer
+          format: int64
+          example: 1
+        ownerId:
+          type: integer
+          format: int64
+          example: 1
+        vetId:
+          type: integer
+          format: int64
+          example: 1
+        scheduledAt:
+          type: string
+          format: date-time
+          example: 2027-01-10T09:30:00Z
+        reason:
+          maxLength: 500
+          minLength: 0
+          type: string
+          example: Annual wellness checkup
+    AppointmentResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        petId:
+          type: integer
+          format: int64
+        vetId:
+          type: integer
+          format: int64
+        scheduledAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+    SubmitApplicationRequest:
+      required:
+      - applicantEmail
+      - applicantName
+      - homeDescription
+      - petId
+      type: object
+      properties:
+        petId:
+          type: integer
+          format: int64
+          example: 1
+        applicantName:
+          maxLength: 120
+          minLength: 0
+          type: string
+          example: Asha Raman
+        applicantEmail:
+          maxLength: 160
+          minLength: 0
+          type: string
+          example: asha@example.com
+        applicantPhone:
+          pattern: "^[+0-9 ()-]{7,30}$"
+          type: string
+          example: +91 98765 43210
+        homeDescription:
+          maxLength: 1000
+          minLength: 0
+          type: string
+          example: Fenced yard and family at home
+    ApplicationResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        petId:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - SUBMITTED
+          - UNDER_REVIEW
+          - HOME_VISIT_SCHEDULED
+          - APPROVED
+          - REJECTED
+        homeVisitTimes:
+          type: array
+          items:
+            type: string
+            format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type: string
+          format: date-time
+    ScheduleHomeVisitRequest:
+      required:
+      - scheduledAt
+      type: object
+      properties:
+        scheduledAt:
+          type: string
+          format: date-time
+          example: 2027-01-05T10:00:00Z
+    AdoptionSummary:
+      type: object
+      properties:
+        totalApplications:
+          type: integer
+          format: int64
+        applicationsByStatus:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        approvalsByShelter:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        feesCollected:
+          type: number
+    Pageable:
+      type: object
+      properties:
+        page:
+          minimum: 0
+          type: integer
+          format: int32
+        size:
+          minimum: 1
+          type: integer
+          format: int32
+        sort:
+          type: array
+          items:
+            type: string
+    PagePetResponse:
+      type: object
+      properties:
+        totalPages:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        numberOfElements:
+          type: integer
+          format: int32
+        pageable:
+          $ref: "#/components/schemas/PageableObject"
+        first:
+          type: boolean
+        last:
+          type: boolean
+        size:
+          type: integer
+          format: int32
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/PetResponse"
+        number:
+          type: integer
+          format: int32
+        sort:
+          type: array
+          items:
+            $ref: "#/components/schemas/SortObject"
+        empty:
+          type: boolean
+    PageableObject:
+      type: object
+      properties:
+        unpaged:
+          type: boolean
+        pageNumber:
+          type: integer
+          format: int32
+        pageSize:
+          type: integer
+          format: int32
+        paged:
+          type: boolean
+        offset:
+          type: integer
+          format: int64
+        sort:
+          type: array
+          items:
+            $ref: "#/components/schemas/SortObject"
+    SortObject:
+      type: object
+      properties:
+        direction:
+          type: string
+        nullHandling:
+          type: string
+        ascending:
+          type: boolean
+        property:
+          type: string
+        ignoreCase:
+          type: boolean
+    PageVisitResponse:
+      type: object
+      properties:
+        totalPages:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        numberOfElements:
+          type: integer
+          format: int32
+        pageable:
+          $ref: "#/components/schemas/PageableObject"
+        first:
+          type: boolean
+        last:
+          type: boolean
+        size:
+          type: integer
+          format: int32
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/VisitResponse"
+        number:
+          type: integer
+          format: int32
+        sort:
+          type: array
+          items:
+            $ref: "#/components/schemas/SortObject"
+        empty:
+          type: boolean
+    VaccineDose:
+      type: object
+      properties:
+        vaccineName:
+          type: string
+        doseNumber:
+          type: integer
+          format: int32
+        dueOn:
+          type: string
+          format: date
+    PageApplicationResponse:
+      type: object
+      properties:
+        totalPages:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        numberOfElements:
+          type: integer
+          format: int32
+        pageable:
+          $ref: "#/components/schemas/PageableObject"
+        first:
+          type: boolean
+        last:
+          type: boolean
+        size:
+          type: integer
+          format: int32
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApplicationResponse"
+        number:
+          type: integer
+          format: int32
+        sort:
+          type: array
+          items:
+            $ref: "#/components/schemas/SortObject"
+        empty:
+          type: boolean
+    CertificateResponse:
+      type: object
+      properties:
+        certificateNumber:
+          type: string
+        petName:
+          type: string
+        species:
+          type: string
+          enum:
+          - DOG
+          - CAT
+        adopterName:
+          type: string
+        shelterName:
+          type: string
+        issuedAt:
+          type: string
+          format: date-time

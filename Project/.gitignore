@@ -1,22 +1,10 @@
-# Compiled class file
-*.class
-
-# Binaries and build directories
-bin/
 target/
-build/
-
-# Log files
-*.log
-
-# IDE specific files
+.env
+.env.*
+!.env.example
 .idea/
 *.iml
 .vscode/
-.settings/
-.project
-.classpath
-
-# OS generated files
-Thumbs.db
 .DS_Store
+*.log
+Thumbs.db
