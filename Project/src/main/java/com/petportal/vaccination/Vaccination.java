@@ -14,6 +14,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Objects;
 import org.hibernate.annotations.Check;
 
 @Entity
@@ -61,6 +62,16 @@ public class Vaccination {
 
     public void markReminderSent(Instant sentAt) {
         this.reminderSentAt = sentAt;
+    }
+
+    /** Updates dose details and clears reminderSentAt when nextDueOn changes so reminders can re-fire. */
+    public void updateDetails(String vaccineName, LocalDate administeredOn, LocalDate nextDueOn) {
+        if (!Objects.equals(this.nextDueOn, nextDueOn)) {
+            this.reminderSentAt = null;
+        }
+        this.vaccineName = vaccineName;
+        this.administeredOn = administeredOn;
+        this.nextDueOn = nextDueOn;
     }
 
     public Long getId() { return id; }

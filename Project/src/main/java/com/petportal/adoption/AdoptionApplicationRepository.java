@@ -20,6 +20,8 @@ public interface AdoptionApplicationRepository extends JpaRepository<AdoptionApp
 
     List<AdoptionApplication> findByPetIdAndStatusIn(Long petId, Collection<ApplicationStatus> statuses);
 
+    boolean existsByPetId(Long petId);
+
     /** Projection used by the statistics report, so reports do not load full entities. */
     @Query("""
             select a.status as status, p.shelter.name as shelterName, p.adoptionFee as fee

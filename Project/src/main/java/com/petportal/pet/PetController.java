@@ -1,7 +1,9 @@
 package com.petportal.pet;
 
 import com.petportal.pet.dto.PetDtos.CreatePetRequest;
+import com.petportal.pet.dto.PetDtos.PatchPetRequest;
 import com.petportal.pet.dto.PetDtos.PetResponse;
+import com.petportal.pet.dto.PetDtos.UpdatePetRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -11,9 +13,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -65,5 +70,40 @@ public class PetController {
     public ResponseEntity<PetResponse> create(@Valid @RequestBody CreatePetRequest request) {
         PetResponse created = petService.create(request);
         return ResponseEntity.created(URI.create("/api/v1/pets/" + created.id())).body(created);
+    }
+
+    @Operation(summary = "Replace editable pet listing fields")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Pet updated"),
+            @ApiResponse(responseCode = "400", description = "Invalid pet ID or request body"),
+            @ApiResponse(responseCode = "404", description = "Pet not found")
+    })
+    @PutMapping("/{id}")
+    public PetResponse update(@PathVariable Long id, @Valid @RequestBody UpdatePetRequest request) {
+        return petService.update(id, request);
+    }
+
+    @Operation(summary = "Partially update editable pet listing fields")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Pet updated"),
+            @ApiResponse(responseCode = "400", description = "Invalid pet ID or request body"),
+            @ApiResponse(responseCode = "404", description = "Pet not found")
+    })
+    @PatchMapping("/{id}")
+    public PetResponse patch(@PathVariable Long id, @Valid @RequestBody PatchPetRequest request) {
+        return petService.patch(id, request);
+    }
+
+    @Operation(summary = "Delete a pet with no adoption or clinic history")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Pet deleted"),
+            @ApiResponse(responseCode = "400", description = "Invalid pet ID"),
+            @ApiResponse(responseCode = "404", description = "Pet not found"),
+            @ApiResponse(responseCode = "409", description = "Pet has history and cannot be deleted")
+    })
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        petService.delete(id);
+        return ResponseEntity.noContent().build();
     }
 }

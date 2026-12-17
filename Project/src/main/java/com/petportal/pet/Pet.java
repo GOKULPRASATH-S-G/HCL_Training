@@ -129,6 +129,19 @@ public class Pet {
         this.owner = newOwner;
     }
 
+    /** Updates editable listing fields without altering status, owner, shelter, or species. */
+    public void updateDetails(String name, String breed, LocalDate birthDate, BigDecimal adoptionFee,
+            Set<String> traits, String photoUrl) {
+        Set<String> copiedTraits = traits != null ? new HashSet<>(traits) : Set.of();
+        this.name = name;
+        this.breed = breed;
+        this.birthDate = birthDate;
+        this.adoptionFee = adoptionFee;
+        this.photoUrl = photoUrl;
+        this.traits.clear();
+        this.traits.addAll(copiedTraits);
+    }
+
     public Long getId() { return id; }
     public String getName() { return name; }
     public PetSpecies getSpecies() { return species; }

@@ -101,10 +101,10 @@ Never commit `.env`. It is listed in `.gitignore`.
 
 | Area | Endpoints |
 |---|---|
-| Pets | `GET /api/v1/pets`, `POST /api/v1/pets`, `GET /api/v1/pets/{id}` |
+| Pets | `GET /api/v1/pets`, `POST /api/v1/pets`, `GET /api/v1/pets/{id}`, `PUT /api/v1/pets/{id}`, `PATCH /api/v1/pets/{id}`, `DELETE /api/v1/pets/{id}` |
 | Adoptions | `POST /api/v1/adoptions`, `GET /api/v1/adoptions`, `POST /api/v1/adoptions/{id}/review`, `POST /api/v1/adoptions/{id}/home-visits`, `POST /api/v1/adoptions/{id}/approve`, `POST /api/v1/adoptions/{id}/reject`, `GET /api/v1/adoptions/{id}/certificate` |
-| Clinic | `POST /api/v1/appointments`, `POST /api/v1/pets/{petId}/visits`, `GET /api/v1/pets/{petId}/visits`, `GET /api/v1/pets/{petId}/visits/page` |
-| Vaccinations | `POST /api/v1/pets/{petId}/vaccinations`, `GET /api/v1/pets/{petId}/vaccination-schedule` |
+| Clinic | `POST /api/v1/appointments`, `PUT /api/v1/appointments/{id}`, `DELETE /api/v1/appointments/{id}`, `POST /api/v1/pets/{petId}/visits`, `GET /api/v1/pets/{petId}/visits`, `GET /api/v1/pets/{petId}/visits/page` |
+| Vaccinations | `POST /api/v1/pets/{petId}/vaccinations`, `PUT /api/v1/pets/{petId}/vaccinations/{id}`, `DELETE /api/v1/pets/{petId}/vaccinations/{id}`, `GET /api/v1/pets/{petId}/vaccination-schedule` |
 | Reports | `GET /api/v1/reports/adoptions/summary` |
 
 The pet and adoption lists accept `page`, `size`, and `sort`. The default page size is 20, and the maximum is 100.

@@ -64,6 +64,11 @@ public class Appointment {
         this.createdAt = Instant.now();
     }
 
+    public void reschedule(Instant scheduledAt, String reason) {
+        this.scheduledAt = scheduledAt;
+        this.reason = reason;
+    }
+
     public Long getId() { return id; }
     public Pet getPet() { return pet; }
     public Owner getOwner() { return owner; }
