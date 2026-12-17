@@ -20,6 +20,11 @@ public final class ClinicDtos {
             @Schema(example = "Annual wellness checkup") @NotBlank @Size(max = 500) String reason) {
     }
 
+    public record UpdateAppointmentRequest(
+            @Schema(example = "2027-01-10T09:30:00Z") @NotNull @Future Instant scheduledAt,
+            @Schema(example = "Annual wellness checkup") @NotBlank @Size(max = 500) String reason) {
+    }
+
     public record AppointmentResponse(Long id, Long petId, Long vetId, Instant scheduledAt, String reason) {
     }
 

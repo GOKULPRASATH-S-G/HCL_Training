@@ -21,9 +21,7 @@ public class PetProfileFactory {
     private static final int FEE_SCALE = 2;
 
     public Pet create(CreatePetRequest request, Shelter shelter) {
-        BigDecimal fee = request.adoptionFee() != null
-                ? request.adoptionFee().setScale(FEE_SCALE, RoundingMode.HALF_UP)
-                : defaultFeeFor(request.species());
+        BigDecimal fee = resolveAdoptionFee(request.adoptionFee(), request.species());
         return new Pet(
                 request.name().trim(),
                 request.species(),
@@ -35,6 +33,14 @@ public class PetProfileFactory {
                 shelter);
     }
 
+    public BigDecimal resolveAdoptionFee(BigDecimal requestedFee, PetSpecies species) {
+        return requestedFee != null ? scaleFee(requestedFee) : defaultFeeFor(species);
+    }
+
+    public BigDecimal scaleFee(BigDecimal fee) {
+        return fee.setScale(FEE_SCALE, RoundingMode.HALF_UP);
+    }
+
     private BigDecimal defaultFeeFor(PetSpecies species) {
         return switch (species) {
             case DOG -> DOG_DEFAULT_FEE;
@@ -42,7 +48,7 @@ public class PetProfileFactory {
         };
     }
 
-    private Set<String> normalizeTraits(List<String> raw) {
+    public Set<String> normalizeTraits(List<String> raw) {
         if (raw == null) {
             return Set.of();
         }

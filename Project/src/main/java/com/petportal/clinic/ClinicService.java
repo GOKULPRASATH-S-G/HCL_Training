@@ -3,6 +3,7 @@ package com.petportal.clinic;
 import com.petportal.clinic.dto.ClinicDtos.AppointmentResponse;
 import com.petportal.clinic.dto.ClinicDtos.BookAppointmentRequest;
 import com.petportal.clinic.dto.ClinicDtos.RecordVisitRequest;
+import com.petportal.clinic.dto.ClinicDtos.UpdateAppointmentRequest;
 import com.petportal.clinic.dto.ClinicDtos.VisitResponse;
 import com.petportal.common.exception.BusinessRuleViolationException;
 import com.petportal.common.exception.OwnershipViolationException;
@@ -51,8 +52,38 @@ public class ClinicService {
         }
         Appointment appointment = appointmentRepository.save(
                 new Appointment(pet, owner, vet, request.scheduledAt(), request.reason()));
-        return new AppointmentResponse(appointment.getId(), pet.getId(), vet.getId(),
-                appointment.getScheduledAt(), appointment.getReason());
+        return toAppointmentResponse(appointment);
+    }
+
+    @Transactional
+    public AppointmentResponse reschedule(Long id, UpdateAppointmentRequest request) {
+        Appointment appointment = findAppointmentOrThrow(id);
+        Long vetId = appointment.getVet().getId();
+        if (appointmentRepository.existsByVetIdAndScheduledAtAndIdNot(vetId, request.scheduledAt(), id)) {
+            throw new BusinessRuleViolationException("Vet " + vetId + " already has an appointment at that time");
+        }
+        appointment.reschedule(request.scheduledAt(), request.reason());
+        return toAppointmentResponse(appointmentRepository.save(appointment));
+    }
+
+    @Transactional
+    public void cancelAppointment(Long id) {
+        Appointment appointment = findAppointmentOrThrow(id);
+        appointmentRepository.delete(appointment);
+    }
+
+    private Appointment findAppointmentOrThrow(Long id) {
+        return appointmentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment", id));
+    }
+
+    private AppointmentResponse toAppointmentResponse(Appointment appointment) {
+        return new AppointmentResponse(
+                appointment.getId(),
+                appointment.getPet().getId(),
+                appointment.getVet().getId(),
+                appointment.getScheduledAt(),
+                appointment.getReason());
     }
 
     /** FR6: a vet records visit notes for a pet. */

@@ -5,6 +5,7 @@ import com.petportal.pet.Pet;
 import com.petportal.pet.PetRepository;
 import com.petportal.vaccination.VaccineScheduleStrategy.VaccineDose;
 import com.petportal.vaccination.dto.VaccinationDtos.RecordVaccinationRequest;
+import com.petportal.vaccination.dto.VaccinationDtos.UpdateVaccinationRequest;
 import com.petportal.vaccination.dto.VaccinationDtos.VaccinationResponse;
 import com.petportal.vet.Vet;
 import com.petportal.vet.VetRepository;
@@ -42,8 +43,23 @@ public class VaccinationService {
         Vaccination vaccination = vaccinationRepository.save(
                 new Vaccination(pet, vet, request.vaccineName(), request.administeredOn(), request.nextDueOn()));
         log.info("Vaccination {} recorded for pet {}", vaccination.getId(), petId);
-        return new VaccinationResponse(vaccination.getId(), pet.getId(), vaccination.getVaccineName(),
-                vaccination.getAdministeredOn(), vaccination.getNextDueOn(), vaccination.getReminderSentAt());
+        return toResponse(vaccination);
+    }
+
+    @Transactional
+    public VaccinationResponse update(Long petId, Long id, UpdateVaccinationRequest request) {
+        Vaccination vaccination = findVaccinationForPet(petId, id);
+        vaccination.updateDetails(request.vaccineName(), request.administeredOn(), request.nextDueOn());
+        Vaccination saved = vaccinationRepository.save(vaccination);
+        log.info("Vaccination {} updated for pet {}", id, petId);
+        return toResponse(saved);
+    }
+
+    @Transactional
+    public void delete(Long petId, Long id) {
+        Vaccination vaccination = findVaccinationForPet(petId, id);
+        vaccinationRepository.delete(vaccination);
+        log.info("Vaccination {} deleted for pet {}", id, petId);
     }
 
     /** The planned protocol for a pet, chosen by species through the strategy registry. */
@@ -52,5 +68,23 @@ public class VaccinationService {
         Pet pet = petRepository.findById(petId)
                 .orElseThrow(() -> new ResourceNotFoundException("Pet", petId));
         return scheduleService.plannedFor(pet);
+    }
+
+    private Vaccination findVaccinationForPet(Long petId, Long id) {
+        if (!petRepository.existsById(petId)) {
+            throw new ResourceNotFoundException("Pet", petId);
+        }
+        return vaccinationRepository.findByIdAndPetId(id, petId)
+                .orElseThrow(() -> new ResourceNotFoundException("Vaccination", id));
+    }
+
+    private VaccinationResponse toResponse(Vaccination vaccination) {
+        return new VaccinationResponse(
+                vaccination.getId(),
+                vaccination.getPet().getId(),
+                vaccination.getVaccineName(),
+                vaccination.getAdministeredOn(),
+                vaccination.getNextDueOn(),
+                vaccination.getReminderSentAt());
     }
 }

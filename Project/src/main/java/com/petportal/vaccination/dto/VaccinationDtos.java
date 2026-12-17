@@ -27,6 +27,18 @@ public final class VaccinationDtos {
         }
     }
 
+    public record UpdateVaccinationRequest(
+            @Schema(example = "DHPP") @NotBlank @Size(max = 120) String vaccineName,
+            @Schema(example = "2026-12-01") @NotNull @PastOrPresent LocalDate administeredOn,
+            @Schema(example = "2027-12-01") LocalDate nextDueOn) {
+
+        /** Class-level rule: the next due date cannot come before the dose was given. */
+        @AssertTrue(message = "nextDueOn must be on or after administeredOn")
+        public boolean isNextDueOnValid() {
+            return nextDueOn == null || administeredOn == null || !nextDueOn.isBefore(administeredOn);
+        }
+    }
+
     public record VaccinationResponse(
             Long id,
             Long petId,

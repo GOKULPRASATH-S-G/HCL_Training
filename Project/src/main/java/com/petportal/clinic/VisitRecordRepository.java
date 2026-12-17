@@ -10,4 +10,6 @@ public interface VisitRecordRepository extends JpaRepository<VisitRecord, Long> 
     List<VisitRecord> findByPetIdOrderByVisitedAtDesc(Long petId);
 
     Page<VisitRecord> findByPetId(Long petId, Pageable pageable);
+
+    boolean existsByPetId(Long petId);
 }
