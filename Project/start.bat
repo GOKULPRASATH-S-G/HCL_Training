@@ -42,7 +42,7 @@ echo.
 echo Starting Pet Portal on http://localhost:8080 ...
 echo Opening Swagger UI in your browser once ready...
 start "" /b powershell -NoProfile -Command "for ($i=0; $i -lt 60; $i++) { Start-Sleep -Seconds 1; try { $r = Invoke-RestMethod 'http://localhost:8080/actuator/health' -TimeoutSec 2; if ($r.status -eq 'UP') { Start-Process 'http://localhost:8080/swagger-ui.html'; break } } catch {} }"
-call mvn spring-boot:run
+call mvn clean spring-boot:run
 if errorlevel 1 (
     echo.
     echo Application exited with an error.

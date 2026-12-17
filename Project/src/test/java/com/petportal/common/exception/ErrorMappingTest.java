@@ -7,6 +7,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.petportal.model.AppUser;
+import com.petportal.repository.AppUserRepository;
+import com.petportal.common.web.DemoUserInterceptor;
+import com.petportal.model.Role;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -21,6 +25,9 @@ class ErrorMappingTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private AppUserRepository appUserRepository;
+
     @Test
     void typeMismatchReturns400ProblemDetail() throws Exception {
         mockMvc.perform(get("/api/v1/pets/abc"))
@@ -32,7 +39,11 @@ class ErrorMappingTest {
 
     @Test
     void malformedJsonReturns400ProblemDetail() throws Exception {
+        if (appUserRepository.findByEmailIgnoreCase("staff@petportal.local").isEmpty()) {
+            appUserRepository.save(new AppUser("staff@petportal.local", "Shelter Staff", Role.SHELTER_STAFF, null, null));
+        }
         mockMvc.perform(post("/api/v1/pets")
+                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "staff@petportal.local")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{bad json"))
                 .andExpect(status().isBadRequest())

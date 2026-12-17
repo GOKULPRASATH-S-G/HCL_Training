@@ -1,13 +1,13 @@
 package com.petportal.seed;
 
-import com.petportal.pet.PetProfileFactory;
-import com.petportal.pet.PetRepository;
-import com.petportal.pet.PetSpecies;
-import com.petportal.pet.dto.PetDtos.CreatePetRequest;
-import com.petportal.shelter.Shelter;
-import com.petportal.shelter.ShelterRepository;
-import com.petportal.vet.Vet;
-import com.petportal.vet.VetRepository;
+import com.petportal.factory.PetProfileFactory;
+import com.petportal.repository.PetRepository;
+import com.petportal.model.PetSpecies;
+import com.petportal.dto.PetDtos.CreatePetRequest;
+import com.petportal.model.Shelter;
+import com.petportal.repository.ShelterRepository;
+import com.petportal.model.Vet;
+import com.petportal.repository.VetRepository;
 import java.time.LocalDate;
 import java.util.List;
 import org.slf4j.Logger;
@@ -48,13 +48,13 @@ public class DevDataSeeder implements CommandLineRunner {
 
         List<CreatePetRequest> seeds = List.of(
                 new CreatePetRequest("Bruno", PetSpecies.DOG, "Labrador mix", LocalDate.of(2023, 3, 1),
-                        shelter.getId(), null, List.of("friendly", "energetic"), null),
+                        shelter.getId(), List.of("friendly", "energetic"), null),
                 new CreatePetRequest("Coco", PetSpecies.DOG, "Indian pariah", LocalDate.of(2024, 6, 15),
-                        shelter.getId(), null, List.of("calm", "good with kids"), null),
+                        shelter.getId(), List.of("calm", "good with kids"), null),
                 new CreatePetRequest("Luna", PetSpecies.CAT, "Domestic shorthair", LocalDate.of(2025, 1, 10),
-                        shelter.getId(), null, List.of("curious"), null),
+                        shelter.getId(), List.of("curious"), null),
                 new CreatePetRequest("Milo", PetSpecies.CAT, "Persian mix", LocalDate.of(2024, 9, 1),
-                        shelter.getId(), null, List.of("quiet", "indoor"), null));
+                        shelter.getId(), List.of("quiet", "indoor"), null));
 
         seeds.stream()
                 .map(seed -> petProfileFactory.create(seed, shelter))

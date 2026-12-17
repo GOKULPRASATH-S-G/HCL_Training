@@ -57,6 +57,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(buildProblem(HttpStatus.FORBIDDEN, "ownership-violation", "Ownership check failed", ex.getMessage()));
     }
 
+    @ExceptionHandler(UnauthenticatedException.class)
+    public ResponseEntity<ProblemDetail> handleUnauthenticated(UnauthenticatedException ex) {
+        return respond(buildProblem(HttpStatus.UNAUTHORIZED, "unauthenticated", "Authentication required", ex.getMessage()));
+    }
+
+    @ExceptionHandler(ForbiddenRoleException.class)
+    public ResponseEntity<ProblemDetail> handleForbiddenRole(ForbiddenRoleException ex) {
+        return respond(buildProblem(HttpStatus.FORBIDDEN, "forbidden-role", "Role not allowed", ex.getMessage()));
+    }
+
     /** Two requests changed the same row (NFR-05): the loser gets 409 and must reload. */
     @ExceptionHandler({OptimisticLockingFailureException.class, OptimisticLockException.class})
     public ResponseEntity<ProblemDetail> handleConcurrentModification(RuntimeException ex) {

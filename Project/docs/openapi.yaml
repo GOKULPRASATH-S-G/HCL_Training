@@ -5,13 +5,186 @@ info:
 servers:
 - url: http://localhost
   description: Generated server url
+tags:
+- name: Users
+  description: "Endpoints for managing Pet Portal users (Admin, Shelter Staff, Veterinarian,\
+    \ Adopter)"
 paths:
+  /api/v1/users/{id}:
+    get:
+      tags:
+      - Users
+      summary: Get user by ID
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: User found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "400":
+          description: Invalid user ID
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "404":
+          description: User not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+    put:
+      tags:
+      - Users
+      summary: Update user profile and role (idempotent PUT)
+      operationId: update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+        required: true
+      responses:
+        "404":
+          description: "User, vet, or shelter not found"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "200":
+          description: User updated
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "400":
+          description: Invalid user ID or request body
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "409":
+          description: User email already exists
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+    delete:
+      tags:
+      - Users
+      summary: Delete user by ID
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: User deleted
+        "400":
+          description: Invalid user ID
+        "404":
+          description: User not found
+    patch:
+      tags:
+      - Users
+      summary: Partially update selected user fields (PATCH)
+      operationId: patch
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchUserRequest"
+        required: true
+      responses:
+        "404":
+          description: "User, vet, or shelter not found"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "200":
+          description: User updated
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "400":
+          description: Invalid user ID or request body
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "409":
+          description: User email already exists
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
   /api/v1/pets/{petId}/vaccinations/{id}:
     put:
       tags:
       - vaccination-controller
       summary: Correct a vaccination record for a pet
-      operationId: update
+      operationId: update_1
       parameters:
       - name: petId
         in: path
@@ -25,6 +198,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -54,7 +235,7 @@ paths:
       tags:
       - vaccination-controller
       summary: Delete an erroneous vaccination record for a pet
-      operationId: delete
+      operationId: delete_1
       parameters:
       - name: petId
         in: path
@@ -68,6 +249,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       responses:
         "404":
           description: Pet or vaccination not found
@@ -80,7 +269,7 @@ paths:
       tags:
       - pet-controller
       summary: Get pet details by ID
-      operationId: get
+      operationId: get_1
       parameters:
       - name: id
         in: path
@@ -111,7 +300,7 @@ paths:
       tags:
       - pet-controller
       summary: Replace editable pet listing fields
-      operationId: update_1
+      operationId: update_2
       parameters:
       - name: id
         in: path
@@ -119,6 +308,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -148,7 +345,7 @@ paths:
       tags:
       - pet-controller
       summary: Delete a pet with no adoption or clinic history
-      operationId: delete_1
+      operationId: delete_2
       parameters:
       - name: id
         in: path
@@ -156,6 +353,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       responses:
         "404":
           description: Pet not found
@@ -169,7 +374,7 @@ paths:
       tags:
       - pet-controller
       summary: Partially update editable pet listing fields
-      operationId: patch
+      operationId: patch_1
       parameters:
       - name: id
         in: path
@@ -177,6 +382,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -215,6 +428,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -258,6 +479,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       responses:
         "400":
           description: Invalid appointment ID
@@ -265,12 +494,122 @@ paths:
           description: Appointment cancelled
         "404":
           description: Appointment not found
+  /api/v1/users:
+    get:
+      tags:
+      - Users
+      summary: List users with pagination and optional role filter
+      operationId: list
+      parameters:
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - ADOPTER
+          - SHELTER_STAFF
+          - VETERINARIAN
+          - ADMIN
+      - name: page
+        in: query
+        description: Zero-based page index (0..N)
+        required: false
+        schema:
+          minimum: 0
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        description: The size of the page to be returned
+        required: false
+        schema:
+          minimum: 1
+          type: integer
+          default: 20
+      - name: sort
+        in: query
+        description: "Sorting criteria in the format: property,(asc|desc). Default\
+          \ sort order is ascending. Multiple sort criteria are supported."
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+          default:
+          - "id,ASC"
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
+      responses:
+        "400":
+          description: Invalid filter or pagination parameter
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageUserResponse"
+        "200":
+          description: Page of matching users
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageUserResponse"
+    post:
+      tags:
+      - Users
+      summary: Create a new user
+      operationId: create
+      parameters:
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+        required: true
+      responses:
+        "400":
+          description: Invalid request body or validation error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "201":
+          description: User created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "409":
+          description: User email already exists
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "404":
+          description: Vet or shelter not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
   /api/v1/pets:
     get:
       tags:
       - pet-controller
       summary: List and filter pets with pagination
-      operationId: list
+      operationId: list_1
       parameters:
       - name: species
         in: query
@@ -285,11 +624,33 @@ paths:
         required: false
         schema:
           type: string
-      - name: pageable
+      - name: page
         in: query
-        required: true
+        description: Zero-based page index (0..N)
+        required: false
         schema:
-          $ref: "#/components/schemas/Pageable"
+          minimum: 0
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        description: The size of the page to be returned
+        required: false
+        schema:
+          minimum: 1
+          type: integer
+          default: 20
+      - name: sort
+        in: query
+        description: "Sorting criteria in the format: property,(asc|desc). Default\
+          \ sort order is ascending. Multiple sort criteria are supported."
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+          default:
+          - "id,ASC"
       responses:
         "400":
           description: Invalid filter or pagination parameter
@@ -307,7 +668,16 @@ paths:
       tags:
       - pet-controller
       summary: Create a new pet listing
-      operationId: create
+      operationId: create_1
+      parameters:
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -346,6 +716,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       responses:
         "404":
           description: Pet not found
@@ -383,6 +761,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -421,6 +807,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -452,6 +846,15 @@ paths:
       - clinic-controller
       summary: Book a vet appointment for an owned pet
       operationId: book
+      parameters:
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -494,7 +897,7 @@ paths:
       tags:
       - adoption-controller
       summary: List adoption applications with optional status filter
-      operationId: list_1
+      operationId: list_2
       parameters:
       - name: status
         in: query
@@ -512,6 +915,14 @@ paths:
         required: true
         schema:
           $ref: "#/components/schemas/Pageable"
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       responses:
         "200":
           description: Page of adoption applications
@@ -530,6 +941,15 @@ paths:
       - adoption-controller
       summary: Submit an adoption application
       operationId: submit
+      parameters:
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -574,6 +994,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       responses:
         "200":
           description: Application moved to review
@@ -612,6 +1040,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       responses:
         "400":
           description: Invalid application ID
@@ -650,6 +1086,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -694,6 +1138,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       responses:
         "400":
           description: Invalid application ID
@@ -725,6 +1177,15 @@ paths:
       - report-controller
       summary: Get adoption summary statistics
       operationId: adoptionSummary
+      parameters:
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       responses:
         "200":
           description: Adoption summary returned
@@ -750,6 +1211,14 @@ paths:
         required: true
         schema:
           $ref: "#/components/schemas/Pageable"
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       responses:
         "400":
           description: Invalid pet ID or pagination parameter
@@ -782,6 +1251,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       responses:
         "404":
           description: Pet not found
@@ -820,6 +1297,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: X-Demo-User
+        in: header
+        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
+          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
+          \ (ADOPTER)."
+        required: true
+        schema:
+          type: string
       responses:
         "409":
           description: Application is not approved
@@ -847,6 +1332,62 @@ paths:
                 $ref: "#/components/schemas/CertificateResponse"
 components:
   schemas:
+    UpdateUserRequest:
+      required:
+      - email
+      - fullName
+      - role
+      type: object
+      properties:
+        email:
+          maxLength: 160
+          minLength: 0
+          type: string
+          example: newstaff@petportal.local
+        fullName:
+          maxLength: 120
+          minLength: 0
+          type: string
+          example: Kiran Patel
+        role:
+          type: string
+          example: SHELTER_STAFF
+          enum:
+          - ADOPTER
+          - SHELTER_STAFF
+          - VETERINARIAN
+          - ADMIN
+        vetId:
+          type: integer
+          format: int64
+          example: 1
+        shelterId:
+          type: integer
+          format: int64
+          example: 1
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+        fullName:
+          type: string
+        role:
+          type: string
+          enum:
+          - ADOPTER
+          - SHELTER_STAFF
+          - VETERINARIAN
+          - ADMIN
+        vetId:
+          type: integer
+          format: int64
+        shelterId:
+          type: integer
+          format: int64
     UpdateVaccinationRequest:
       required:
       - administeredOn
@@ -908,9 +1449,6 @@ components:
           type: string
           format: date
           example: 2023-03-01
-        adoptionFee:
-          type: number
-          example: 150.0
         traits:
           maxItems: 10
           minItems: 0
@@ -944,8 +1482,6 @@ components:
         birthDate:
           type: string
           format: date
-        adoptionFee:
-          type: number
         status:
           type: string
         shelterId:
@@ -990,6 +1526,39 @@ components:
           format: date-time
         reason:
           type: string
+    CreateUserRequest:
+      required:
+      - email
+      - fullName
+      - role
+      type: object
+      properties:
+        email:
+          maxLength: 160
+          minLength: 0
+          type: string
+          example: newstaff@petportal.local
+        fullName:
+          maxLength: 120
+          minLength: 0
+          type: string
+          example: Kiran Patel
+        role:
+          type: string
+          example: SHELTER_STAFF
+          enum:
+          - ADOPTER
+          - SHELTER_STAFF
+          - VETERINARIAN
+          - ADMIN
+        vetId:
+          type: integer
+          format: int64
+          example: 1
+        shelterId:
+          type: integer
+          format: int64
+          example: 1
     CreatePetRequest:
       required:
       - birthDate
@@ -1022,9 +1591,6 @@ components:
           type: integer
           format: int64
           example: 1
-        adoptionFee:
-          type: number
-          example: 150.0
         traits:
           maxItems: 10
           minItems: 0
@@ -1196,6 +1762,37 @@ components:
           type: string
           format: date-time
           example: 2027-01-05T10:00:00Z
+    PatchUserRequest:
+      type: object
+      properties:
+        email:
+          maxLength: 160
+          minLength: 0
+          pattern: (?s).*\S.*
+          type: string
+          example: updated@petportal.local
+        fullName:
+          maxLength: 120
+          minLength: 0
+          pattern: (?s).*\S.*
+          type: string
+          example: Kiran Patel
+        role:
+          type: string
+          example: ADMIN
+          enum:
+          - ADOPTER
+          - SHELTER_STAFF
+          - VETERINARIAN
+          - ADMIN
+        vetId:
+          type: integer
+          format: int64
+          example: 1
+        shelterId:
+          type: integer
+          format: int64
+          example: 1
     PatchPetRequest:
       type: object
       properties:
@@ -1214,9 +1811,6 @@ components:
           type: string
           format: date
           example: 2023-03-01
-        adoptionFee:
-          type: number
-          example: 150.0
         traits:
           maxItems: 10
           minItems: 0
@@ -1232,6 +1826,73 @@ components:
           minLength: 0
           type: string
           example: https://example.org/pets/bruno.jpg
+    PageUserResponse:
+      type: object
+      properties:
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserResponse"
+        number:
+          type: integer
+          format: int32
+        sort:
+          type: array
+          items:
+            $ref: "#/components/schemas/SortObject"
+        numberOfElements:
+          type: integer
+          format: int32
+        first:
+          type: boolean
+        last:
+          type: boolean
+        pageable:
+          $ref: "#/components/schemas/PageableObject"
+        empty:
+          type: boolean
+    PageableObject:
+      type: object
+      properties:
+        offset:
+          type: integer
+          format: int64
+        sort:
+          type: array
+          items:
+            $ref: "#/components/schemas/SortObject"
+        paged:
+          type: boolean
+        pageNumber:
+          type: integer
+          format: int32
+        pageSize:
+          type: integer
+          format: int32
+        unpaged:
+          type: boolean
+    SortObject:
+      type: object
+      properties:
+        direction:
+          type: string
+        nullHandling:
+          type: string
+        ascending:
+          type: boolean
+        property:
+          type: string
+        ignoreCase:
+          type: boolean
     AdoptionSummary:
       type: object
       properties:
@@ -1248,8 +1909,40 @@ components:
           additionalProperties:
             type: integer
             format: int64
-        feesCollected:
-          type: number
+    PagePetResponse:
+      type: object
+      properties:
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/PetResponse"
+        number:
+          type: integer
+          format: int32
+        sort:
+          type: array
+          items:
+            $ref: "#/components/schemas/SortObject"
+        numberOfElements:
+          type: integer
+          format: int32
+        first:
+          type: boolean
+        last:
+          type: boolean
+        pageable:
+          $ref: "#/components/schemas/PageableObject"
+        empty:
+          type: boolean
     Pageable:
       type: object
       properties:
@@ -1265,82 +1958,15 @@ components:
           type: array
           items:
             type: string
-    PagePetResponse:
-      type: object
-      properties:
-        totalPages:
-          type: integer
-          format: int32
-        totalElements:
-          type: integer
-          format: int64
-        size:
-          type: integer
-          format: int32
-        content:
-          type: array
-          items:
-            $ref: "#/components/schemas/PetResponse"
-        number:
-          type: integer
-          format: int32
-        sort:
-          type: array
-          items:
-            $ref: "#/components/schemas/SortObject"
-        pageable:
-          $ref: "#/components/schemas/PageableObject"
-        numberOfElements:
-          type: integer
-          format: int32
-        first:
-          type: boolean
-        last:
-          type: boolean
-        empty:
-          type: boolean
-    PageableObject:
-      type: object
-      properties:
-        paged:
-          type: boolean
-        offset:
-          type: integer
-          format: int64
-        sort:
-          type: array
-          items:
-            $ref: "#/components/schemas/SortObject"
-        unpaged:
-          type: boolean
-        pageNumber:
-          type: integer
-          format: int32
-        pageSize:
-          type: integer
-          format: int32
-    SortObject:
-      type: object
-      properties:
-        direction:
-          type: string
-        nullHandling:
-          type: string
-        ascending:
-          type: boolean
-        property:
-          type: string
-        ignoreCase:
-          type: boolean
     PageVisitResponse:
       type: object
       properties:
-        totalPages:
-          type: integer
-          format: int32
         totalElements:
           type: integer
           format: int64
+        totalPages:
+          type: integer
+          format: int32
         size:
           type: integer
           format: int32
@@ -1355,8 +1981,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SortObject"
-        pageable:
-          $ref: "#/components/schemas/PageableObject"
         numberOfElements:
           type: integer
           format: int32
@@ -1364,6 +1988,8 @@ components:
           type: boolean
         last:
           type: boolean
+        pageable:
+          $ref: "#/components/schemas/PageableObject"
         empty:
           type: boolean
     VaccineDose:
@@ -1380,12 +2006,12 @@ components:
     PageApplicationResponse:
       type: object
       properties:
-        totalPages:
-          type: integer
-          format: int32
         totalElements:
           type: integer
           format: int64
+        totalPages:
+          type: integer
+          format: int32
         size:
           type: integer
           format: int32
@@ -1400,8 +2026,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SortObject"
-        pageable:
-          $ref: "#/components/schemas/PageableObject"
         numberOfElements:
           type: integer
           format: int32
@@ -1409,6 +2033,8 @@ components:
           type: boolean
         last:
           type: boolean
+        pageable:
+          $ref: "#/components/schemas/PageableObject"
         empty:
           type: boolean
     CertificateResponse:

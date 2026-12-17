@@ -4,7 +4,7 @@ A backend for pet adoption and a veterinary clinic. Shelters list pets, adopters
 
 ## Tech stack
 
-Java 21, Spring Boot 3.3, Spring Data JPA, PostgreSQL 16, Maven, Docker Compose, springdoc OpenAPI (Swagger), JUnit 5, MockMvc, H2 (tests), JaCoCo.
+Java 21, Spring Boot, Spring Data JPA, PostgreSQL 16, Maven, Docker Compose, springdoc OpenAPI (Swagger).
 
 ## Features
 
@@ -20,18 +20,21 @@ Java 21, Spring Boot 3.3, Spring Data JPA, PostgreSQL 16, Maven, Docker Compose,
 
 ## Project structure
 
+The codebase is organised by layer under `com.petportal` so controllers, services, repositories, domain models, and supporting components are separated by responsibility.
+
 ```
 src/main/java/com/petportal/
-├── pet         pets, status, factory
-├── adoption    applications, home visits, certificate
-├── clinic      appointments, visit records
-├── vaccination schedules (strategy), records, reminder job
-├── report      adoption statistics
-├── shelter     shelters
-├── vet         vets
-├── owner       owners
-├── common      config, exception handling, correlation IDs
-└── seed        sample data for the dev profile
+├── PetPortalApplication.java
+├── controller  REST controllers (pets, adoptions, clinic, vaccinations, reports, users)
+├── service     application business services and workflows
+├── repository  Spring Data JPA repositories
+├── model       JPA entities, domain value types, enums, and converters
+├── dto         request and response DTOs
+├── factory     pet profile factory
+├── strategy    species-specific vaccination schedule strategies
+├── job         scheduled reminder job
+├── common      config, exception handling, filters, and demo role interceptor
+└── seed        sample data and demo user seeders for the dev profile
 ```
 
 ## Getting started
@@ -106,13 +109,37 @@ Never commit `.env`. It is listed in `.gitignore`.
 | Clinic | `POST /api/v1/appointments`, `PUT /api/v1/appointments/{id}`, `DELETE /api/v1/appointments/{id}`, `POST /api/v1/pets/{petId}/visits`, `GET /api/v1/pets/{petId}/visits`, `GET /api/v1/pets/{petId}/visits/page` |
 | Vaccinations | `POST /api/v1/pets/{petId}/vaccinations`, `PUT /api/v1/pets/{petId}/vaccinations/{id}`, `DELETE /api/v1/pets/{petId}/vaccinations/{id}`, `GET /api/v1/pets/{petId}/vaccination-schedule` |
 | Reports | `GET /api/v1/reports/adoptions/summary` |
+| Users | `GET /api/v1/users`, `POST /api/v1/users`, `GET /api/v1/users/{id}`, `PUT /api/v1/users/{id}`, `PATCH /api/v1/users/{id}`, `DELETE /api/v1/users/{id}` |
 
 The pet and adoption lists accept `page`, `size`, and `sort`. The default page size is 20, and the maximum is 100.
 
 Errors use the RFC 9457 `ProblemDetail` format.
 
-## Known limitations
+## Demo roles
 
-- There is no login or role-based access yet. JWT security is planned.
-- Reminders are logged but not yet sent by email or SMS.
-- The app runs as a single service. Splitting it into microservices is planned for a later phase.
+> **Warning:** The `X-Demo-User` header is a **role selector for demonstration only, not authentication**. There are no passwords, login endpoints, or tokens, and anyone can send any email in the header.
+
+Protected endpoints require the `X-Demo-User` HTTP header containing one of the seeded demo user emails (`dev` profile):
+
+| Email | Role | Notes |
+|---|---|---|
+| `admin@petportal.local` | `ADMIN` | Full access to all endpoints |
+| `staff@petportal.local` | `SHELTER_STAFF` | Linked to the first shelter |
+| `vet@petportal.local` | `VETERINARIAN` | Linked to the first vet |
+| `asha@example.com` | `ADOPTER` | Restricted to her own applications, appointments, and pet visit history |
+
+### Role permissions
+
+| Endpoints | Allowed roles |
+|---|---|
+| `GET /api/v1/pets`, `GET /api/v1/pets/{id}` | Public (no header required) |
+| `POST /api/v1/pets`, `PUT /api/v1/pets/{id}`, `PATCH /api/v1/pets/{id}`, `DELETE /api/v1/pets/{id}` | `SHELTER_STAFF`, `ADMIN` |
+| `POST /api/v1/adoptions` | `ADOPTER` (email must match caller) |
+| `GET /api/v1/adoptions`, `POST /api/v1/adoptions/{id}/review`, `POST /api/v1/adoptions/{id}/home-visits`, `POST /api/v1/adoptions/{id}/approve`, `POST /api/v1/adoptions/{id}/reject`, `GET /api/v1/adoptions/{id}/certificate` | `SHELTER_STAFF`, `ADMIN` |
+| `POST /api/v1/appointments`, `PUT /api/v1/appointments/{id}`, `DELETE /api/v1/appointments/{id}` | `ADOPTER` (own pet only), `ADMIN` |
+| `POST /api/v1/pets/{petId}/visits` | `VETERINARIAN`, `ADMIN` |
+| `GET /api/v1/pets/{petId}/visits`, `GET /api/v1/pets/{petId}/visits/page` | `VETERINARIAN`, `ADMIN`, `ADOPTER` (own pet only) |
+| `POST /api/v1/pets/{petId}/vaccinations`, `PUT /api/v1/pets/{petId}/vaccinations/{id}`, `DELETE /api/v1/pets/{petId}/vaccinations/{id}`, `GET /api/v1/pets/{petId}/vaccination-schedule` | `VETERINARIAN`, `ADMIN` |
+| `GET /api/v1/reports/adoptions/summary` | `ADMIN` |
+| `GET /api/v1/users`, `GET /api/v1/users/{id}`, `POST /api/v1/users`, `PUT /api/v1/users/{id}`, `PATCH /api/v1/users/{id}`, `DELETE /api/v1/users/{id}` | `ADMIN` |
+
