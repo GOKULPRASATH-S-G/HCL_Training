@@ -1,0 +1,2761 @@
+{
+  "info": {
+    "_postman_id": "b90400ba-5713-4a1d-aa7d-0300fcebf0ff",
+    "name": "Books API - Day 33 (Relationships, Paging, Transactions)",
+    "description": "Run in order with the Collection Runner. Start MySQL (docker compose up -d), then the app (mvn spring-boot:run). The run returns every loan it creates.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "bookId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "authorId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "isbn10Id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "borrower",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "loanId1",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "loanId2",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "loanId3",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1 - List all books",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Body is a JSON array with at least 3 seeded books', () => {",
+              "    const books = pm.response.json().content;",
+              "    pm.expect(books).to.be.an('array');",
+              "    pm.expect(books.length).to.be.at.least(3);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 - Search by title (case-insensitive)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "title",
+              "value": "effective"
+            }
+          ],
+          "raw": "{{baseUrl}}/api/v1/books?title=effective"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Exactly one match: Effective Java', () => {",
+              "    const books = pm.response.json().content;",
+              "    pm.expect(books.length).to.eql(1);",
+              "    pm.expect(books[0].title).to.eql('Effective Java');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 - Search by author",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "author",
+              "value": "martin"
+            }
+          ],
+          "raw": "{{baseUrl}}/api/v1/books?author=martin"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Finds Robert C. Martin', () => {",
+              "    const books = pm.response.json().content;",
+              "    pm.expect(books.length).to.eql(1);",
+              "    pm.expect(books[0].author).to.eql('Robert C. Martin');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 - Search by year",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "year",
+              "value": "2005"
+            }
+          ],
+          "raw": "{{baseUrl}}/api/v1/books?year=2005"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('All results are from 2005', () => {",
+              "    const books = pm.response.json().content;",
+              "    pm.expect(books.length).to.be.at.least(1);",
+              "    pm.expect(books.every(b => b.year === 2005)).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 - Search with combined filters (AND)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "author",
+              "value": "bloch"
+            },
+            {
+              "key": "year",
+              "value": "2018"
+            }
+          ],
+          "raw": "{{baseUrl}}/api/v1/books?author=bloch&year=2018"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Both filters applied', () => {",
+              "    const books = pm.response.json().content;",
+              "    pm.expect(books.length).to.eql(1);",
+              "    pm.expect(books[0].title).to.eql('Effective Java');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 - Search with no matches returns empty array",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "author",
+              "value": "nobody-of-this-name"
+            }
+          ],
+          "raw": "{{baseUrl}}/api/v1/books?author=nobody-of-this-name"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('No match is 200 with an empty array, not 404', () => {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().content).to.eql([]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 - Get one book by id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "1"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/1"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Returns book with id 1', () => pm.expect(pm.response.json().id).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8 - Get unknown book returns 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "9999"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/9999"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9 - Create a book (POST)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books"
+        },
+        "description": "Creates a book and saves its id into the bookId variable.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"The Pragmatic Programmer\",\n  \"author\": \"Andrew Hunt\",\n  \"isbn\": \"9780135957059\",\n  \"year\": 2019\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+              "pm.test('Location header is present and ends with the new id', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/api/v1/books/' + body.id);",
+              "});",
+              "pm.test('Body echoes the created book with a server-assigned id', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.id).to.be.a('number');",
+              "    pm.expect(body.title).to.eql('The Pragmatic Programmer');",
+              "});",
+              "pm.collectionVariables.set('bookId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 - Get the created book",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Title matches what was created', () => pm.expect(pm.response.json().title).to.eql('The Pragmatic Programmer'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 - Replace the created book (PUT)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"The Pragmatic Programmer (2nd Ed)\",\n  \"author\": \"David Thomas\",\n  \"isbn\": \"9780135957059\",\n  \"year\": 2019\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK (the resource already existed)', () => pm.response.to.have.status(200));",
+              "pm.test('All fields replaced and id unchanged', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.author).to.eql('David Thomas');",
+              "    pm.expect(body.id).to.eql(Number(pm.collectionVariables.get('bookId')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 - Replace an unknown book returns 404",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "9999"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/9999"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"The Pragmatic Programmer (2nd Ed)\",\n  \"author\": \"David Thomas\",\n  \"isbn\": \"9780135957059\",\n  \"year\": 2019\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404 Not Found (PUT does not create)', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 - XML response when Accept is application/xml",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/xml"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Content-Type is XML', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/xml'));",
+              "pm.test('Body is XML with the book fields', () => {",
+              "    const xml = pm.response.text();",
+              "    pm.expect(xml).to.include('<title>The Pragmatic Programmer (2nd Ed)</title>');",
+              "    pm.expect(xml).to.include('<author>David Thomas</author>');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 - JSON response when Accept is application/json",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Content-Type is JSON', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "pm.test('Body is JSON', () => pm.expect(pm.response.json().author).to.eql('David Thomas'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 - Unsupported Accept returns 406 Not Acceptable",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "text/csv"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 406 Not Acceptable (no CSV representation)', () => pm.response.to.have.status(406));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 - Search returns XML list when Accept is application/xml",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/xml"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "author",
+              "value": "thomas"
+            }
+          ],
+          "raw": "{{baseUrl}}/api/v1/books?author=thomas"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Content-Type is XML', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/xml'));",
+              "pm.test('XML contains the matching author', () => pm.expect(pm.response.text()).to.include('<author>David Thomas</author>'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 - PATCH only the year",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": "Sends only the field that changes.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"year\": 2024\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK (not 201, not 204)', () => pm.response.to.have.status(200));",
+              "pm.test('Year changed', () => pm.expect(pm.response.json().year).to.eql(2024));",
+              "pm.test('Title and author unchanged', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.title).to.eql('The Pragmatic Programmer (2nd Ed)');",
+              "    pm.expect(body.author).to.eql('David Thomas');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 - PATCH only the title",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"The Pragmatic Programmer\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Title changed and year kept from the previous PATCH', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.title).to.eql('The Pragmatic Programmer');",
+              "    pm.expect(body.year).to.eql(2024);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 - PATCH with empty body changes nothing",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Nothing changed', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.title).to.eql('The Pragmatic Programmer');",
+              "    pm.expect(body.year).to.eql(2024);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 - PATCH unknown book returns 404",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "9999"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/9999"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"year\": 2000\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21 - List authors and save the David Thomas id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "authors"
+          ],
+          "raw": "{{baseUrl}}/api/v1/authors"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Author list includes David Thomas', () => {",
+              "    const authors = pm.response.json();",
+              "    const match = authors.find(a => a.name === 'David Thomas');",
+              "    pm.expect(match).to.not.be.undefined;",
+              "    pm.collectionVariables.set('authorId', match.id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22 - Get one author by id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "authors",
+            "{{authorId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/authors/{{authorId}}"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Name is David Thomas', () => pm.expect(pm.response.json().name).to.eql('David Thomas'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23 - Get unknown author returns 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "authors",
+            "9999"
+          ],
+          "raw": "{{baseUrl}}/api/v1/authors/9999"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24 - Nested: books by author",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "authors",
+            "{{authorId}}",
+            "books"
+          ],
+          "raw": "{{baseUrl}}/api/v1/authors/{{authorId}}/books"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Every book belongs to the author and includes the created book', () => {",
+              "    const books = pm.response.json();",
+              "    pm.expect(books.length).to.be.at.least(1);",
+              "    books.forEach(b => pm.expect(b.author).to.eql('David Thomas'));",
+              "    pm.expect(books.map(b => b.id)).to.include(Number(pm.collectionVariables.get('bookId')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "25 - Nested: books of an unknown author returns 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "authors",
+            "9999",
+            "books"
+          ],
+          "raw": "{{baseUrl}}/api/v1/authors/9999/books"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404 Not Found (the parent must exist)', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "26 - Validation: blank fields report every bad field",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"\",\n  \"author\": \" \",\n  \"isbn\": \"\",\n  \"year\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('Body is ProblemDetail (application/problem+json)', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('Never a 500 for client errors', () => pm.expect(pm.response.code).to.not.eql(500));",
+              "pm.test('Title is Validation failed', () => pm.expect(pm.response.json().title).to.eql('Validation failed'));",
+              "pm.test('All four invalid fields are listed', () => {",
+              "    const fields = pm.response.json().errors.map(e => e.field);",
+              "    ['title', 'author', 'isbn', 'year'].forEach(f => pm.expect(fields).to.include(f));",
+              "});",
+              "pm.test('Error reported for field: title', () => {",
+              "    const errs = pm.response.json().errors || [];",
+              "    const e = errs.find(x => x.field === 'title');",
+              "    pm.expect(e).to.not.be.undefined;",
+              "    pm.expect(e.message).to.eql('must not be blank');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "27 - Validation: invalid ISBN checksum returns 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Refactoring\",\n  \"author\": \"Martin Fowler\",\n  \"isbn\": \"9780134757590\",\n  \"year\": 2018\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('Body is ProblemDetail (application/problem+json)', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('Never a 500 for client errors', () => pm.expect(pm.response.code).to.not.eql(500));",
+              "pm.test('Error reported for field: isbn', () => {",
+              "    const errs = pm.response.json().errors || [];",
+              "    const e = errs.find(x => x.field === 'isbn');",
+              "    pm.expect(e).to.not.be.undefined;",
+              "    pm.expect(e.message).to.eql('must be a valid ISBN-10 or ISBN-13');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "28 - Validation: year above 2100 returns 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Future Book\",\n  \"author\": \"Someone\",\n  \"isbn\": \"9780134757599\",\n  \"year\": 3000\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('Never a 500 for client errors', () => pm.expect(pm.response.code).to.not.eql(500));",
+              "pm.test('Error reported for field: year', () => {",
+              "    const errs = pm.response.json().errors || [];",
+              "    const e = errs.find(x => x.field === 'year');",
+              "    pm.expect(e).to.not.be.undefined;",
+              "    pm.expect(e.message).to.eql('must be 2100 or earlier');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "29 - Validation: valid ISBN-10 with hyphens is accepted",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books"
+        },
+        "description": "Checks the ISBN-10 branch of @ValidIsbn. The sample book is deleted in the next request.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Clean Code (ISBN-10 sample)\",\n  \"author\": \"Test Author\",\n  \"isbn\": \"0-13-235088-2\",\n  \"year\": 2008\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('isbn10Id', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "30 - Validation: delete the ISBN-10 sample book",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{isbn10Id}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{isbn10Id}}"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 204 No Content', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "31 - Validation: PATCH with blank title returns 400",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"   \"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('Body is ProblemDetail (application/problem+json)', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('Never a 500 for client errors', () => pm.expect(pm.response.code).to.not.eql(500));",
+              "pm.test('Error reported for field: title', () => {",
+              "    const errs = pm.response.json().errors || [];",
+              "    const e = errs.find(x => x.field === 'title');",
+              "    pm.expect(e).to.not.be.undefined;",
+              "    pm.expect(e.message).to.eql('must not be blank');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "32 - Validation: PATCH with invalid ISBN returns 400",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isbn\": \"abc\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('Never a 500 for client errors', () => pm.expect(pm.response.code).to.not.eql(500));",
+              "pm.test('Error reported for field: isbn', () => {",
+              "    const errs = pm.response.json().errors || [];",
+              "    const e = errs.find(x => x.field === 'isbn');",
+              "    pm.expect(e).to.not.be.undefined;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "33 - Validation: PATCH with year 0 returns 400",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"year\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('Never a 500 for client errors', () => pm.expect(pm.response.code).to.not.eql(500));",
+              "pm.test('Error reported for field: year', () => {",
+              "    const errs = pm.response.json().errors || [];",
+              "    const e = errs.find(x => x.field === 'year');",
+              "    pm.expect(e).to.not.be.undefined;",
+              "    pm.expect(e.message).to.eql('must be greater than 0');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "34 - Malformed JSON body returns 400 ProblemDetail",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\": \"Broken\"",
+          "options": {
+            "raw": {
+              "language": "text"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('Title is Malformed request body', () => pm.expect(pm.response.json().title).to.eql('Malformed request body'));",
+              "pm.test('Body is ProblemDetail (application/problem+json)', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('Never a 500 for client errors', () => pm.expect(pm.response.code).to.not.eql(500));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "35 - Wrong Content-Type returns 415",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "hello",
+          "options": {
+            "raw": {
+              "language": "text"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 415 Unsupported Media Type', () => pm.response.to.have.status(415));",
+              "pm.test('Body is ProblemDetail (application/problem+json)', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('Never a 500 for client errors', () => pm.expect(pm.response.code).to.not.eql(500));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "36 - Non-numeric year in query returns 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "year",
+              "value": "abc"
+            }
+          ],
+          "raw": "{{baseUrl}}/api/v1/books?year=abc"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('Title is Invalid parameter', () => pm.expect(pm.response.json().title).to.eql('Invalid parameter'));",
+              "pm.test('Body is ProblemDetail (application/problem+json)', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('Never a 500 for client errors', () => pm.expect(pm.response.code).to.not.eql(500));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "37 - Non-numeric id in path returns 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "abc"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/abc"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('Never a 500 for client errors', () => pm.expect(pm.response.code).to.not.eql(500));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "38 - Book not found returns 404 ProblemDetail",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "9999"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/9999"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));",
+              "pm.test('Title is Book not found', () => pm.expect(pm.response.json().title).to.eql('Book not found'));",
+              "pm.test('Body is ProblemDetail (application/problem+json)', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "39 - Unknown endpoint returns 404 ProblemDetail",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "unknown"
+          ],
+          "raw": "{{baseUrl}}/api/v1/unknown"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));",
+              "pm.test('Title is Endpoint not found', () => pm.expect(pm.response.json().title).to.eql('Endpoint not found'));",
+              "pm.test('Body is ProblemDetail (application/problem+json)', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "40 - Unsupported Accept returns 406 ProblemDetail",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "text/csv"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "1"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/1"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 406 Not Acceptable', () => pm.response.to.have.status(406));",
+              "pm.test('Body is ProblemDetail (application/problem+json)', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('Never a 500 for client errors', () => pm.expect(pm.response.code).to.not.eql(500));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "41 - Wrong method returns 405 with Allow header",
+      "request": {
+        "method": "PUT",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "authors",
+            "1"
+          ],
+          "raw": "{{baseUrl}}/api/v1/authors/1"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 405 Method Not Allowed', () => pm.response.to.have.status(405));",
+              "pm.test('Allow header lists GET', () => pm.expect(pm.response.headers.get('Allow')).to.include('GET'));",
+              "pm.test('Body is ProblemDetail (application/problem+json)', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "42 - Persistence: seeded books come from MySQL (Flyway V2)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books"
+        },
+        "description": "Run this after restarting the app. The seeded books must still be there."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('The three seeded books are present', () => {",
+              "    const titles = pm.response.json().content.map(b => b.title);",
+              "    ['Clean Code', 'Effective Java', 'Head First Java'].forEach(t => pm.expect(titles).to.include(t));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "43 - Conflict: same ISBN saved twice returns 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books"
+        },
+        "description": "The ISBN is stored without hyphens, so the hyphenated copy of a seeded ISBN is a duplicate.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Clean Code (copy)\",\n  \"author\": \"Robert C. Martin\",\n  \"isbn\": \"978-0-13-235088-4\",\n  \"year\": 2008\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 409 Conflict (not 500)', () => pm.response.to.have.status(409));",
+              "pm.test('Body is ProblemDetail', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('Title is Conflict', () => pm.expect(pm.response.json().title).to.eql('Conflict'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "44 - Derived query: author search matches part of the name",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "author",
+              "value": "MARTIN"
+            }
+          ],
+          "raw": "{{baseUrl}}/api/v1/books?author=MARTIN"
+        },
+        "description": "Uses findByAuthorContainingIgnoreCase."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Finds Robert C. Martin case-insensitively', () => {",
+              "    const books = pm.response.json().content;",
+              "    pm.expect(books.length).to.be.at.least(1);",
+              "    books.forEach(b => pm.expect(b.author.toLowerCase()).to.include('martin'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "45 - Paging: page 0 of size 2, sorted by title",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "0"
+            },
+            {
+              "key": "size",
+              "value": "2"
+            },
+            {
+              "key": "sort",
+              "value": "title,asc"
+            }
+          ],
+          "raw": "{{baseUrl}}/api/v1/books?page=0&size=2&sort=title,asc"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Two items, page 0, total at least 3', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.content.length).to.eql(2);",
+              "    pm.expect(body.page).to.eql(0);",
+              "    pm.expect(body.totalElements).to.be.at.least(3);",
+              "});",
+              "pm.test('Titles are in ascending order', () => {",
+              "    const t = pm.response.json().content.map(b => b.title.toLowerCase());",
+              "    pm.expect(t[0] <= t[1]).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "46 - Paging: sort by author.name descending",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "size",
+              "value": "50"
+            },
+            {
+              "key": "sort",
+              "value": "author.name,desc"
+            }
+          ],
+          "raw": "{{baseUrl}}/api/v1/books?size=50&sort=author.name,desc"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Author names are in descending order', () => {",
+              "    const names = pm.response.json().content.map(b => b.author.toLowerCase());",
+              "    for (let i = 1; i < names.length; i++) pm.expect(names[i - 1] >= names[i]).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "47 - Paging: size above the maximum is capped at 100",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "size",
+              "value": "500"
+            }
+          ],
+          "raw": "{{baseUrl}}/api/v1/books?size=500"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Page size is capped at 100', () => pm.expect(pm.response.json().size).to.eql(100));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "48 - Paging: sort by a field that is not allowed returns 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "sort",
+              "value": "password,asc"
+            }
+          ],
+          "raw": "{{baseUrl}}/api/v1/books?sort=password,asc"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+              "pm.test('Title is Invalid sort', () => pm.expect(pm.response.json().title).to.eql('Invalid sort'));",
+              "pm.test('Body is ProblemDetail', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('Never a 500', () => pm.expect(pm.response.code).to.not.eql(500));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "49 - Relationship: a book shows its author",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "1"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/1"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Author comes from the authors table', () => pm.expect(pm.response.json().author).to.eql('Robert C. Martin'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "50 - Loans: borrow book 1 (201)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "1",
+            "borrow"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/1/borrow"
+        },
+        "description": "Starts the run with a fresh borrower name. The cleanup at the end returns every loan.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"borrower\": \"{{borrower}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('borrower', 'rollback-' + Date.now());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+              "pm.test('Location header points to the loan', () => pm.expect(pm.response.headers.get('Location')).to.include('/api/v1/loans/'));",
+              "pm.test('Loan records the book and borrower', () => {",
+              "    const loan = pm.response.json();",
+              "    pm.expect(loan.bookId).to.eql(1);",
+              "    pm.expect(loan.borrower).to.eql(pm.collectionVariables.get('borrower'));",
+              "});",
+              "pm.collectionVariables.set('loanId1', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "51 - Loans: borrowing book 1 again returns 409 (already borrowed)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "1",
+            "borrow"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/1/borrow"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"borrower\": \"{{borrower}}-second\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
+              "pm.test('Title is Book already borrowed', () => pm.expect(pm.response.json().title).to.eql('Book already borrowed'));",
+              "pm.test('Body is ProblemDetail', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('Never a 500', () => pm.expect(pm.response.code).to.not.eql(500));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "52 - Rollback: the failed borrow left no loan for the second borrower",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "loans"
+          ],
+          "query": [
+            {
+              "key": "borrower",
+              "value": "{{borrower}}-second"
+            }
+          ],
+          "raw": "{{baseUrl}}/api/v1/loans?borrower={{borrower}}-second"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('No loan was written', () => pm.expect(pm.response.json()).to.eql([]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "53 - Loans: borrow book 2 (201)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "2",
+            "borrow"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/2/borrow"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"borrower\": \"{{borrower}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('loanId2', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "54 - Loans: borrow book 3 (201)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "3",
+            "borrow"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/3/borrow"
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"borrower\": \"{{borrower}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('loanId3', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "55 - Rollback: 4th loan for the borrower returns 409 (limit is 3)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}",
+            "borrow"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}/borrow"
+        },
+        "description": "The limit check runs after the writes, so this request also tests the rollback.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"borrower\": \"{{borrower}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
+              "pm.test('Title is Loan limit reached', () => pm.expect(pm.response.json().title).to.eql('Loan limit reached'));",
+              "pm.test('Never a 500', () => pm.expect(pm.response.code).to.not.eql(500));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "56 - Rollback: the book is NOT left borrowed after the failed 4th loan",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('borrowed is false, so the book update was rolled back', () => pm.expect(pm.response.json().borrowed).to.be.false);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "57 - Rollback: still exactly 3 loans for the borrower",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "loans"
+          ],
+          "query": [
+            {
+              "key": "borrower",
+              "value": "{{borrower}}"
+            }
+          ],
+          "raw": "{{baseUrl}}/api/v1/loans?borrower={{borrower}}"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Exactly 3 loans, the 4th was rolled back', () => pm.expect(pm.response.json().length).to.eql(3));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "58 - Version: @Version conflict demo",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "demo",
+            "version-conflict",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/demo/version-conflict/{{bookId}}"
+        },
+        "description": "Two readers load the same book; one saves first; the other's save is rejected because its version is out of date."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('The stale save was rejected', () => pm.expect(pm.response.json().rejected).to.be.true);",
+              "pm.test('Four steps are reported', () => pm.expect(pm.response.json().steps.length).to.eql(4));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "59 - Return loan 1 (204)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "loans",
+            "{{loanId1}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/loans/{{loanId1}}"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 204 No Content', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "60 - Return loan 2 (204)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "loans",
+            "{{loanId2}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/loans/{{loanId2}}"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 204 No Content', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "61 - Return loan 3 (204)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "loans",
+            "{{loanId3}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/loans/{{loanId3}}"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 204 No Content', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "62 - Book 1 is available again after returning",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "1"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/1"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('borrowed is false', () => pm.expect(pm.response.json().borrowed).to.be.false);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "63 - Delete the created book (DELETE)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 204 No Content', () => pm.response.to.have.status(204));",
+              "pm.test('Body is empty', () => pm.expect(pm.response.text()).to.eql(''));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "64 - Get the deleted book returns 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "65 - Delete the deleted book again returns 404",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "books",
+            "{{bookId}}"
+          ],
+          "raw": "{{baseUrl}}/api/v1/books/{{bookId}}"
+        },
+        "description": ""
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
