@@ -1,0 +1,9 @@
+// Add this method to your existing @ControllerAdvice class.
+// Imports: org.springframework.http.*, org.springframework.security.core.AuthenticationException, java.util.Map
+// The generic message does not reveal whether the username or the password was wrong.
+
+@ExceptionHandler(AuthenticationException.class)
+public ResponseEntity<Map<String, String>> handleAuth(AuthenticationException ex) {
+    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+            .body(Map.of("error", "Invalid username or password"));
+}
