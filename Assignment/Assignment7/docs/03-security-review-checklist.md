@@ -33,17 +33,3 @@ log.info("Login OK for {} token={}", username, token);
 | 9 | Authorization is only on URLs, with no object-level checks | Enforce ownership server-side, e.g. a student may read only their own record (`@PreAuthorize`) |
 | 10 | Frontend stores the JWT in `localStorage` | Prefer `HttpOnly` cookies, or at least add a strict CSP to reduce XSS exposure |
 
-## Checklist against MY implementation (fill in)
-
-| Control | Status (yes / no / partial) | Notes |
-|---------|-----------------------------|-------|
-| Default-deny (`anyRequest().authenticated()`) | | |
-| Passwords hashed with BCrypt | | |
-| JWT secret from env var, at least 256 bits | | |
-| Access token has expiry | | |
-| Tokens and passwords never logged | | |
-| CORS restricted to known origin | | |
-| Actuator / H2 console locked down | | |
-| Login rate limiting | | |
-| Object-level authorization (own records only) | | |
-| Token storage on frontend | | |

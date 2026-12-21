@@ -1,4 +1,4 @@
-# Task 4: Token expiry, signature validation, refresh-token risks
+# Token expiry, signature validation, refresh-token risks
 
 ## Expiry
 The `exp` claim limits how long a stolen token is useful. Because JWTs are stateless, the server

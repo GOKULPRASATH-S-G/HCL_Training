@@ -21,7 +21,6 @@ Client                      Spring Boot API                     Auth components
   |  (valid token, wrong role) ->|  -> 403 Forbidden                   |
 ```
 
-(Redraw this in draw.io or by hand if your instructor wants a drawn diagram.)
 
 ## Explanation
 

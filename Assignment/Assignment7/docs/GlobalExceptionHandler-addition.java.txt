@@ -1,4 +1,3 @@
-// Add this method to your existing @ControllerAdvice class.
 // Imports: org.springframework.http.*, org.springframework.security.core.AuthenticationException, java.util.Map
 // The generic message does not reveal whether the username or the password was wrong.
 
