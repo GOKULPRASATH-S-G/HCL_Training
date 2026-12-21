@@ -1,0 +1,940 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Books API",
+    "version": "1.0.0",
+    "description": "Create, search, update and delete books and browse their authors. Responses are JSON by default, or XML when the Accept header asks for it. Every error is an RFC 7807 ProblemDetail; a validation failure lists each invalid field.",
+    "contact": {
+      "name": "Training group"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Local development"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Books",
+      "description": "Create, read, search, update and delete books"
+    },
+    {
+      "name": "Authors",
+      "description": "Browse authors and the books they wrote"
+    }
+  ],
+  "paths": {
+    "/api/v1/books": {
+      "get": {
+        "tags": [
+          "Books"
+        ],
+        "operationId": "searchBooks",
+        "summary": "Search books",
+        "description": "Returns every book, or only the books that match the optional filters. Filters combine with AND. Title and author match case-insensitively as part of the text. No match returns 200 with an empty array.",
+        "parameters": [
+          {
+            "name": "title",
+            "in": "query",
+            "required": false,
+            "description": "Part of the title, ignoring case",
+            "schema": {
+              "type": "string",
+              "example": "effective"
+            }
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "required": false,
+            "description": "Part of the author name, ignoring case",
+            "schema": {
+              "type": "string",
+              "example": "bloch"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "description": "Exact publication year",
+            "schema": {
+              "type": "integer",
+              "example": 2018
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching books, possibly an empty array",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookResponse"
+                  }
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter has the wrong type, for example year=abc",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "invalid parameter": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Invalid parameter",
+                      "status": 400,
+                      "detail": "Parameter 'year' has an invalid value"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "The Accept header asks for a format other than JSON or XML",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not acceptable": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Not acceptable",
+                      "status": 406,
+                      "detail": "The API can only respond as application/json or application/xml"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Books"
+        ],
+        "operationId": "createBook",
+        "summary": "Create a book",
+        "description": "Creates a book and returns it with its new id. The Location header gives the URL of the new book.",
+        "requestBody": {
+          "required": true,
+          "description": "The book to create. All fields are required.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookRequest"
+              },
+              "examples": {
+                "Refactoring": {
+                  "value": {
+                    "title": "Refactoring",
+                    "author": "Martin Fowler",
+                    "isbn": "9780134757599",
+                    "year": 2018
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created. The Location header holds the URL of the new book.",
+            "headers": {
+              "Location": {
+                "description": "URL of the new book",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookResponse"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is missing or invalid. The errors array lists each one.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "validation failed": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Validation failed",
+                      "status": 400,
+                      "detail": "One or more fields are invalid",
+                      "errors": [
+                        {
+                          "field": "isbn",
+                          "message": "must be a valid ISBN-10 or ISBN-13",
+                          "rejectedValue": "9780134757590"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not sent as application/json or application/xml"
+          }
+        }
+      }
+    },
+    "/api/v1/books/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Id of the resource",
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Books"
+        ],
+        "operationId": "getBookById",
+        "summary": "Get a book by id",
+        "description": "Returns one book. Use the id from the list or from a create response.",
+        "responses": {
+          "200": {
+            "description": "The book",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookResponse"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not a number",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "invalid id": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Invalid parameter",
+                      "status": 400,
+                      "detail": "Parameter 'id' has an invalid value"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No book has this id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not found": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Book not found",
+                      "status": 404,
+                      "detail": "Book with id 9999 was not found"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "The Accept header asks for a format other than JSON or XML",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not acceptable": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Not acceptable",
+                      "status": 406,
+                      "detail": "The API can only respond as application/json or application/xml"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Books"
+        ],
+        "operationId": "replaceBook",
+        "summary": "Replace a book",
+        "description": "Replaces every field of an existing book. The id stays the same. A field left out of the body is invalid, because PUT sends the whole book. Use PATCH to change only some fields.",
+        "requestBody": {
+          "required": true,
+          "description": "The complete book. All fields are required.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookRequest"
+              },
+              "examples": {
+                "Replacement": {
+                  "value": {
+                    "title": "Refactoring",
+                    "author": "Martin Fowler",
+                    "isbn": "9780134757599",
+                    "year": 2018
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The replaced book",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookResponse"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is missing or invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "validation failed": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Validation failed",
+                      "status": 400,
+                      "detail": "One or more fields are invalid",
+                      "errors": [
+                        {
+                          "field": "isbn",
+                          "message": "must be a valid ISBN-10 or ISBN-13",
+                          "rejectedValue": "9780134757590"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No book has this id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not found": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Book not found",
+                      "status": 404,
+                      "detail": "Book with id 9999 was not found"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Books"
+        ],
+        "operationId": "updateBookPartially",
+        "summary": "Update some fields of a book",
+        "description": "Partial update. Only the fields you send change; the rest keep their values. An empty body {} changes nothing.",
+        "requestBody": {
+          "required": true,
+          "description": "The fields to change. All fields are optional.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookPatchRequest"
+              },
+              "examples": {
+                "Change the year": {
+                  "value": {
+                    "year": 2024
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated book",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookResponse"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field that was sent is invalid, for example a blank title",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "validation failed": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Validation failed",
+                      "status": 400,
+                      "detail": "One or more fields are invalid",
+                      "errors": [
+                        {
+                          "field": "isbn",
+                          "message": "must be a valid ISBN-10 or ISBN-13",
+                          "rejectedValue": "9780134757590"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No book has this id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not found": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Book not found",
+                      "status": 404,
+                      "detail": "Book with id 9999 was not found"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Books"
+        ],
+        "operationId": "deleteBook",
+        "summary": "Delete a book",
+        "description": "Deletes a book permanently. Returns no body on success.",
+        "responses": {
+          "204": {
+            "description": "Deleted. The response body is empty."
+          },
+          "400": {
+            "description": "The id is not a number",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "invalid id": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Invalid parameter",
+                      "status": 400,
+                      "detail": "Parameter 'id' has an invalid value"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No book has this id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not found": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Book not found",
+                      "status": 404,
+                      "detail": "Book with id 9999 was not found"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/authors": {
+      "get": {
+        "tags": [
+          "Authors"
+        ],
+        "operationId": "listAuthors",
+        "summary": "List authors",
+        "description": "Returns every author with the id to use in the nested /books route.",
+        "responses": {
+          "200": {
+            "description": "All authors",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuthorResponse"
+                  }
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuthorResponse"
+                  }
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "The Accept header asks for a format other than JSON or XML",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not acceptable": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Not acceptable",
+                      "status": 406,
+                      "detail": "The API can only respond as application/json or application/xml"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/authors/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Author id",
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Authors"
+        ],
+        "operationId": "getAuthorById",
+        "summary": "Get an author by id",
+        "description": "Returns one author.",
+        "responses": {
+          "200": {
+            "description": "The author",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorResponse"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not a number",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "invalid id": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Invalid parameter",
+                      "status": 400,
+                      "detail": "Parameter 'id' has an invalid value"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No author has this id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not found": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Author not found",
+                      "status": 404,
+                      "detail": "Author with id 9999 was not found"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/authors/{id}/books": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Author id",
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Authors"
+        ],
+        "operationId": "listBooksByAuthor",
+        "summary": "List an author's books",
+        "description": "Nested resource: returns the books whose author is this author. An author with no books returns an empty array.",
+        "responses": {
+          "200": {
+            "description": "The author's books, possibly an empty array",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookResponse"
+                  }
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not a number",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "invalid id": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Invalid parameter",
+                      "status": 400,
+                      "detail": "Parameter 'id' has an invalid value"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No author has this id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not found": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Author not found",
+                      "status": 404,
+                      "detail": "Author with id 9999 was not found"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BookRequest": {
+        "type": "object",
+        "description": "A book to create or replace. Every field is required.",
+        "required": [
+          "title",
+          "author",
+          "isbn",
+          "year"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Clean Code",
+            "description": "Title of the book"
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Robert C. Martin",
+            "description": "Author name"
+          },
+          "isbn": {
+            "type": "string",
+            "example": "978-0-13-235088-4",
+            "description": "ISBN-10 or ISBN-13, checksum included. Hyphens are allowed."
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2100,
+            "example": 2008,
+            "description": "Publication year, from 1 to 2100"
+          }
+        }
+      },
+      "BookPatchRequest": {
+        "type": "object",
+        "description": "Fields to change. Send only the fields you want to update; all are optional.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "The Pragmatic Programmer",
+            "description": "New title (optional)"
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "David Thomas",
+            "description": "New author name (optional)"
+          },
+          "isbn": {
+            "type": "string",
+            "example": "9780135957059",
+            "description": "New ISBN-10 or ISBN-13 (optional)"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2100,
+            "example": 2024,
+            "description": "New publication year (optional), from 1 to 2100"
+          }
+        }
+      },
+      "BookResponse": {
+        "type": "object",
+        "description": "A book in the catalogue",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1,
+            "description": "Server-assigned id"
+          },
+          "title": {
+            "type": "string",
+            "example": "Clean Code",
+            "description": "Title"
+          },
+          "author": {
+            "type": "string",
+            "example": "Robert C. Martin",
+            "description": "Author name"
+          },
+          "isbn": {
+            "type": "string",
+            "example": "9780132350884",
+            "description": "ISBN-10 or ISBN-13"
+          },
+          "year": {
+            "type": "integer",
+            "example": 2008,
+            "description": "Publication year"
+          }
+        }
+      },
+      "AuthorResponse": {
+        "type": "object",
+        "description": "An author. An author is created automatically when a book is saved under a new name.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1,
+            "description": "Server-assigned id"
+          },
+          "name": {
+            "type": "string",
+            "example": "Robert C. Martin",
+            "description": "Author name"
+          }
+        }
+      },
+      "FieldError": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "example": "isbn"
+          },
+          "message": {
+            "type": "string",
+            "example": "must be a valid ISBN-10 or ISBN-13"
+          },
+          "rejectedValue": {
+            "description": "The value that failed",
+            "example": "9780134757590"
+          }
+        }
+      },
+      "ProblemDetail": {
+        "type": "object",
+        "description": "RFC 7807 error. Errors are always sent as application/problem+json.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "example": "Validation failed"
+          },
+          "status": {
+            "type": "integer",
+            "example": 400
+          },
+          "detail": {
+            "type": "string",
+            "example": "One or more fields are invalid"
+          },
+          "errors": {
+            "type": "array",
+            "description": "Present on validation failures only: one entry per invalid field",
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            }
+          }
+        }
+      }
+    }
+  }
+}
