@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Table(name = "pet", indexes = {
@@ -69,6 +70,7 @@ public class Pet {
     @ElementCollection
     @CollectionTable(name = "pet_trait", joinColumns = @JoinColumn(name = "pet_id"))
     @Column(name = "trait", length = 40)
+    @BatchSize(size = 50)
     private Set<String> traits = new HashSet<>();
 
     @Column(nullable = false, updatable = false)

@@ -1,20 +1,46 @@
 openapi: 3.0.1
 info:
-  title: OpenAPI definition
-  version: v0
+  title: Pet Adoption & Veterinary Clinic Portal API
+  description: "RESTful API for managing pet listings, adoption applications, home\
+    \ visits, veterinary appointments, medical visit records, vaccinations, and role-based\
+    \ user access."
+  contact:
+    name: Pet Portal API Support
+    url: https://petportal.example/docs
+    email: support@petportal.example
+  version: "1.0"
 servers:
 - url: http://localhost
   description: Generated server url
+security:
+- bearerAuth: []
 tags:
+- name: Vaccinations
+  description: "Vaccination recording, correction, deletion, and species-specific\
+    \ schedules"
+- name: Reports
+  description: Administrative adoption summary reporting
 - name: Users
-  description: "Endpoints for managing Pet Portal users (Admin, Shelter Staff, Veterinarian,\
+  description: "Admin-only user directory management (Admin, Shelter Staff, Veterinarian,\
     \ Adopter)"
+- name: Pets
+  description: Public pet catalog browsing and staff-managed pet listing lifecycle
+- name: Authentication
+  description: "Public registration, JWT login, refresh token rotation, logout, and\
+    \ caller profile"
+- name: Clinic
+  description: Veterinary appointment scheduling and clinical visit records
+- name: Adoptions
+  description: "Adoption application submission, staff review workflow, home visits,\
+    \ and certificates"
 paths:
   /api/v1/users/{id}:
     get:
       tags:
       - Users
       summary: Get user by ID
+      description: "Allowed roles: ADMIN. Returns the UserResponse for the requested\
+        \ user ID."
       operationId: get
       parameters:
       - name: id
@@ -23,14 +49,6 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       responses:
         "200":
           description: User found
@@ -38,22 +56,36 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/UserResponse"
-        "400":
-          description: Invalid user ID
+        "403":
+          description: Caller role is not ADMIN
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/UserResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: User not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/UserResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Invalid or non-positive user ID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
     put:
       tags:
       - Users
       summary: Update user profile and role (idempotent PUT)
+      description: "Allowed roles: ADMIN. Replaces user profile fields and role and\
+        \ returns the updated UserResponse."
       operationId: update
       parameters:
       - name: id
@@ -62,14 +94,6 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       requestBody:
         content:
           application/json:
@@ -77,34 +101,48 @@ paths:
               $ref: "#/components/schemas/UpdateUserRequest"
         required: true
       responses:
-        "404":
-          description: "User, vet, or shelter not found"
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/UserResponse"
         "200":
           description: User updated
           content:
             '*/*':
               schema:
                 $ref: "#/components/schemas/UserResponse"
-        "400":
-          description: Invalid user ID or request body
+        "403":
+          description: Caller role is not ADMIN
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/UserResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "409":
           description: User email already exists
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/UserResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "User, vet, or shelter not found"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Invalid user ID or request body
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
     delete:
       tags:
       - Users
       summary: Delete user by ID
+      description: "Allowed roles: ADMIN. Deletes the user account and returns 204\
+        \ No Content."
       operationId: delete
       parameters:
       - name: id
@@ -113,25 +151,39 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       responses:
-        "204":
-          description: User deleted
-        "400":
-          description: Invalid user ID
+        "403":
+          description: Caller role is not ADMIN
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: User not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Invalid or non-positive user ID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "204":
+          description: User deleted
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
     patch:
       tags:
       - Users
       summary: Partially update selected user fields (PATCH)
+      description: "Allowed roles: ADMIN. Updates non-null fields on the user and\
+        \ returns the updated UserResponse."
       operationId: patch
       parameters:
       - name: id
@@ -140,14 +192,6 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       requestBody:
         content:
           application/json:
@@ -155,35 +199,49 @@ paths:
               $ref: "#/components/schemas/PatchUserRequest"
         required: true
       responses:
-        "404":
-          description: "User, vet, or shelter not found"
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/UserResponse"
         "200":
           description: User updated
           content:
             '*/*':
               schema:
                 $ref: "#/components/schemas/UserResponse"
-        "400":
-          description: Invalid user ID or request body
+        "403":
+          description: Caller role is not ADMIN
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/UserResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "409":
           description: User email already exists
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/UserResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "User, vet, or shelter not found"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Invalid user ID or request body
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/pets/{petId}/vaccinations/{id}:
     put:
       tags:
-      - vaccination-controller
+      - Vaccinations
       summary: Correct a vaccination record for a pet
+      description: "Allowed roles: VETERINARIAN, ADMIN. Updates vaccine details, clears\
+        \ reminderSentAt if nextDueOn changes, and returns the updated VaccinationResponse."
       operationId: update_1
       parameters:
       - name: petId
@@ -198,14 +256,6 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       requestBody:
         content:
           application/json:
@@ -213,12 +263,12 @@ paths:
               $ref: "#/components/schemas/UpdateVaccinationRequest"
         required: true
       responses:
-        "404":
-          description: Pet or vaccination not found
+        "403":
+          description: Caller role is not permitted
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/VaccinationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: Vaccination updated
           content:
@@ -226,15 +276,29 @@ paths:
               schema:
                 $ref: "#/components/schemas/VaccinationResponse"
         "400":
-          description: "Invalid pet ID, vaccination ID, or request body"
+          description: "Invalid ID, date rule, or request body"
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/VaccinationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Pet or vaccination not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
     delete:
       tags:
-      - vaccination-controller
+      - Vaccinations
       summary: Delete an erroneous vaccination record for a pet
+      description: "Allowed roles: VETERINARIAN, ADMIN. Removes the vaccination record\
+        \ belonging to the pet and returns 204 No Content."
       operationId: delete_1
       parameters:
       - name: petId
@@ -249,26 +313,40 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       responses:
-        "404":
-          description: Pet or vaccination not found
+        "403":
+          description: Caller role is not permitted
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "400":
-          description: Invalid pet ID or vaccination ID
+          description: Invalid or non-positive ID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "204":
           description: Vaccination deleted
+        "404":
+          description: Pet or vaccination not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/pets/{id}:
     get:
       tags:
-      - pet-controller
+      - Pets
       summary: Get pet details by ID
+      description: Public (no authentication required). Returns the PetResponse for
+        the requested pet ID.
       operationId: get_1
       parameters:
       - name: id
@@ -278,28 +356,32 @@ paths:
           type: integer
           format: int64
       responses:
+        "400":
+          description: Invalid or non-positive pet ID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: Pet not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/PetResponse"
-        "400":
-          description: Invalid pet ID
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/PetResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: Pet found
           content:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PetResponse"
+      security: []
     put:
       tags:
-      - pet-controller
+      - Pets
       summary: Replace editable pet listing fields
+      description: "Allowed roles: ADMIN, SHELTER_STAFF. Replaces editable pet attributes\
+        \ (name, breed, birthDate, traits, photoUrl) without altering status or owner,\
+        \ returning the updated PetResponse."
       operationId: update_2
       parameters:
       - name: id
@@ -308,14 +390,6 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       requestBody:
         content:
           application/json:
@@ -323,28 +397,43 @@ paths:
               $ref: "#/components/schemas/UpdatePetRequest"
         required: true
       responses:
+        "403":
+          description: Caller role is not permitted
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: Pet not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/PetResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "400":
           description: Invalid pet ID or request body
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/PetResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: Pet updated
           content:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PetResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
     delete:
       tags:
-      - pet-controller
+      - Pets
       summary: Delete a pet with no adoption or clinic history
+      description: "Allowed roles: ADMIN, SHELTER_STAFF. Deletes a pet that has no\
+        \ adoption applications, appointments, visit records, or vaccinations, returning\
+        \ 204 No Content."
       operationId: delete_2
       parameters:
       - name: id
@@ -353,27 +442,46 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       responses:
-        "404":
-          description: Pet not found
         "204":
           description: Pet deleted
         "400":
-          description: Invalid pet ID
+          description: Invalid or non-positive pet ID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Caller role is not permitted
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Pet not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "409":
           description: Pet has history and cannot be deleted
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
     patch:
       tags:
-      - pet-controller
+      - Pets
       summary: Partially update editable pet listing fields
+      description: "Allowed roles: ADMIN, SHELTER_STAFF. Updates non-null fields on\
+        \ the pet listing without altering status or owner and returns the updated\
+        \ PetResponse."
       operationId: patch_1
       parameters:
       - name: id
@@ -382,14 +490,6 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       requestBody:
         content:
           application/json:
@@ -397,29 +497,43 @@ paths:
               $ref: "#/components/schemas/PatchPetRequest"
         required: true
       responses:
+        "403":
+          description: Caller role is not permitted
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: Pet not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/PetResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "400":
           description: Invalid pet ID or request body
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/PetResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: Pet updated
           content:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PetResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/appointments/{id}:
     put:
       tags:
-      - clinic-controller
+      - Clinic
       summary: Reschedule an existing vet appointment
+      description: "Allowed roles: ADMIN, or ADOPTER (must own the pet). Updates scheduledAt\
+        \ and reason and returns the updated AppointmentResponse."
       operationId: reschedule
       parameters:
       - name: id
@@ -428,14 +542,6 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       requestBody:
         content:
           application/json:
@@ -443,20 +549,14 @@ paths:
               $ref: "#/components/schemas/UpdateAppointmentRequest"
         required: true
       responses:
-        "409":
-          description: Vet already booked for that slot
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/AppointmentResponse"
-        "200":
-          description: Appointment rescheduled
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/AppointmentResponse"
         "404":
           description: Appointment not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: Appointment rescheduled
           content:
             '*/*':
               schema:
@@ -464,13 +564,33 @@ paths:
         "400":
           description: Invalid appointment ID or request body
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/AppointmentResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Caller role is not permitted or caller does not own the pet
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Vet already booked for that slot
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
     delete:
       tags:
-      - clinic-controller
+      - Clinic
       summary: Cancel and delete a vet appointment
+      description: "Allowed roles: ADMIN, or ADOPTER (must own the pet). Deletes the\
+        \ appointment and returns 204 No Content."
       operationId: cancel
       parameters:
       - name: id
@@ -479,26 +599,41 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       responses:
-        "400":
-          description: Invalid appointment ID
-        "204":
-          description: Appointment cancelled
         "404":
           description: Appointment not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "204":
+          description: Appointment cancelled
+        "400":
+          description: Invalid or non-positive appointment ID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Caller role is not permitted or caller does not own the pet
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/users:
     get:
       tags:
       - Users
       summary: List users with pagination and optional role filter
+      description: "Allowed roles: ADMIN. Returns a 0-based PageResponse of UserResponse\
+        \ records optionally filtered by role and sorted by id, email, fullName, role,\
+        \ or createdAt."
       operationId: list
       parameters:
       - name: role
@@ -538,41 +673,38 @@ paths:
             type: string
           default:
           - "id,ASC"
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       responses:
         "400":
-          description: Invalid filter or pagination parameter
+          description: "Invalid filter, pagination, or sort parameter"
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/PageUserResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Caller role is not ADMIN
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
-          description: Page of matching users
+          description: Page of matching users returned
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/PageUserResponse"
+                $ref: "#/components/schemas/PageResponseUserResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
     post:
       tags:
       - Users
       summary: Create a new user
+      description: "Allowed roles: ADMIN. Creates a portal user account and returns\
+        \ the created UserResponse with a Location header."
       operationId: create
-      parameters:
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       requestBody:
         content:
           application/json:
@@ -580,12 +712,12 @@ paths:
               $ref: "#/components/schemas/CreateUserRequest"
         required: true
       responses:
-        "400":
-          description: Invalid request body or validation error
+        "403":
+          description: Caller role is not ADMIN
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/UserResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "201":
           description: User created
           content:
@@ -595,20 +727,35 @@ paths:
         "409":
           description: User email already exists
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/UserResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: Vet or shelter not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/UserResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Invalid request body or validation error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/pets:
     get:
       tags:
-      - pet-controller
+      - Pets
       summary: List and filter pets with pagination
+      description: "Public (no authentication required). Returns a 0-based PageResponse\
+        \ of PetResponse records filtered optionally by species and status, sorted\
+        \ by name, species, or birthDate."
       operationId: list_1
       parameters:
       - name: species
@@ -649,35 +796,27 @@ paths:
           type: array
           items:
             type: string
-          default:
-          - "id,ASC"
       responses:
-        "400":
-          description: Invalid filter or pagination parameter
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/PagePetResponse"
         "200":
-          description: Page of matching pets
+          description: Page of matching pets returned
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/PagePetResponse"
+                $ref: "#/components/schemas/PageResponsePetResponse"
+        "400":
+          description: "Invalid filter, pagination, or sort parameter"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security: []
     post:
       tags:
-      - pet-controller
+      - Pets
       summary: Create a new pet listing
+      description: "Allowed roles: ADMIN, SHELTER_STAFF. Creates a pet listing in\
+        \ AVAILABLE status and returns the created PetResponse with a Location header."
       operationId: create_1
-      parameters:
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       requestBody:
         content:
           application/json:
@@ -685,12 +824,12 @@ paths:
               $ref: "#/components/schemas/CreatePetRequest"
         required: true
       responses:
-        "400":
-          description: Invalid request body or validation error
+        "403":
+          description: Caller role is not permitted
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/PetResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "201":
           description: Pet created
           content:
@@ -700,14 +839,28 @@ paths:
         "404":
           description: Shelter not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/PetResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Invalid request body or validation error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/pets/{petId}/visits:
     get:
       tags:
-      - clinic-controller
+      - Clinic
       summary: List visit history for a pet
+      description: "Allowed roles: ADMIN, SHELTER_STAFF, VETERINARIAN, or owning ADOPTER.\
+        \ Returns VisitResponse records ordered newest first."
       operationId: visits
       parameters:
       - name: petId
@@ -716,31 +869,19 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       responses:
+        "400":
+          description: Invalid or non-positive pet ID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: Pet not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/VisitResponse"
-        "400":
-          description: Invalid pet ID
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/VisitResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: Visit history returned
           content:
@@ -749,10 +890,25 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/VisitResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Adopter caller does not own the pet
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
     post:
       tags:
-      - clinic-controller
+      - Clinic
       summary: Record medical visit notes for a pet
+      description: "Allowed roles: VETERINARIAN, ADMIN. Appends a clinical visit record\
+        \ to the pet's history and returns the created VisitResponse with a Location\
+        \ header."
       operationId: recordVisit
       parameters:
       - name: petId
@@ -761,44 +917,57 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       requestBody:
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/RecordVisitRequest"
+            examples:
+              Clinical visit notes:
+                description: Clinical visit notes
+                value:
+                  vetId: 1
+                  notes: "Weight 18.4 kg, heart and lungs clear, booster due in 6\
+                    \ months."
         required: true
       responses:
+        "403":
+          description: Caller role is not permitted
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "400":
           description: Invalid pet ID or request body
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/VisitResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: Pet or vet not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/VisitResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "201":
           description: Visit recorded
           content:
             '*/*':
               schema:
                 $ref: "#/components/schemas/VisitResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/pets/{petId}/vaccinations:
     post:
       tags:
-      - vaccination-controller
+      - Vaccinations
       summary: Record a vaccination dose for a pet
+      description: "Allowed roles: VETERINARIAN, ADMIN. Records an administered dose\
+        \ and returns the created VaccinationResponse with a Location header."
       operationId: record
       parameters:
       - name: petId
@@ -807,79 +976,222 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       requestBody:
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/RecordVaccinationRequest"
+            examples:
+              Record Rabies vaccination:
+                description: Record Rabies vaccination
+                value:
+                  vetId: 1
+                  vaccineName: Rabies
+                  administeredOn: 2026-12-01
+                  nextDueOn: 2027-12-01
         required: true
       responses:
-        "400":
-          description: Invalid pet ID or request body
+        "403":
+          description: Caller role is not permitted
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/VaccinationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: Pet or vet not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/VaccinationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: "Invalid pet ID, date rule, or request body"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "201":
           description: Vaccination recorded
           content:
             '*/*':
               schema:
                 $ref: "#/components/schemas/VaccinationResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/register:
+    post:
+      tags:
+      - Authentication
+      summary: Register a new adopter account
+      description: Public (no authentication required). Creates an ADOPTER account
+        with a linked owner profile and returns the created UserResponse with a Location
+        header pointing to /api/v1/auth/me.
+      operationId: register
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+            examples:
+              New adopter registration:
+                description: New adopter registration
+                value:
+                  email: meera.nair@example.com
+                  password: StrongPass1
+                  fullName: Meera Nair
+                  phone: +91 98765 43210
+        required: true
+      responses:
+        "409":
+          description: Email already registered
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "201":
+          description: Account registered
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "400":
+          description: Invalid request body or password rule failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security: []
+  /api/v1/auth/refresh:
+    post:
+      tags:
+      - Authentication
+      summary: Rotate a refresh token for a new token pair
+      description: Public (no authentication required). Exchanges an active opaque
+        refresh token for a new JWT access token and rotated refresh token; reusing
+        a revoked token revokes all active tokens.
+      operationId: refresh
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+        required: true
+      responses:
+        "401":
+          description: "Invalid, expired, or revoked refresh token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: Rotated token pair returned
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "400":
+          description: Invalid request body
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security: []
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - Authentication
+      summary: Revoke a refresh token
+      description: "Allowed roles: any authenticated user (ADMIN, SHELTER_STAFF, VETERINARIAN,\
+        \ ADOPTER). Revokes the presented refresh token and returns 204 No Content."
+      operationId: logout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogoutRequest"
+        required: true
+      responses:
+        "204":
+          description: Refresh token revoked
+        "400":
+          description: Invalid request body
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Authentication
+      summary: Log in and receive JWT access and refresh tokens
+      description: Public (no authentication required). Validates email and password
+        and returns a JWT access token plus an opaque refresh token.
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            examples:
+              Login credentials:
+                description: Login credentials
+                value:
+                  email: admin@petportal.local
+                  password: SecretPass1
+        required: true
+      responses:
+        "400":
+          description: Malformed or invalid request body
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: Authenticated token pair returned
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "401":
+          description: "Invalid email or password, or disabled account"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security: []
   /api/v1/appointments:
     post:
       tags:
-      - clinic-controller
+      - Clinic
       summary: Book a vet appointment for an owned pet
+      description: "Allowed roles: ADOPTER (must own the pet). Schedules an appointment\
+        \ with a veterinarian and returns the created AppointmentResponse with a Location\
+        \ header."
       operationId: book
-      parameters:
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       requestBody:
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/BookAppointmentRequest"
+            examples:
+              Book wellness appointment:
+                description: Book wellness appointment
+                value:
+                  petId: 1
+                  vetId: 1
+                  scheduledAt: 2027-01-10T09:30:00Z
+                  reason: Annual wellness exam and dental check
         required: true
       responses:
-        "400":
-          description: Invalid request body or validation error
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/AppointmentResponse"
-        "403":
-          description: Caller does not own the pet
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/AppointmentResponse"
-        "409":
-          description: Vet already booked for that slot
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/AppointmentResponse"
         "201":
           description: Appointment booked
           content:
@@ -887,16 +1199,43 @@ paths:
               schema:
                 $ref: "#/components/schemas/AppointmentResponse"
         "404":
-          description: Pet or vet not found
+          description: "User, pet, or vet not found"
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/AppointmentResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Invalid request body or validation error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Caller role is not ADOPTER or caller does not own the pet
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Vet already booked for that slot
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/adoptions:
     get:
       tags:
-      - adoption-controller
+      - Adoptions
       summary: List adoption applications with optional status filter
+      description: "Allowed roles: ADMIN, SHELTER_STAFF. Returns a 0-based PageResponse\
+        \ of ApplicationResponse records, optionally filtered by status and sorted\
+        \ by createdAt or status."
       operationId: list_2
       parameters:
       - name: status
@@ -910,82 +1249,122 @@ paths:
           - HOME_VISIT_SCHEDULED
           - APPROVED
           - REJECTED
-      - name: pageable
+      - name: page
         in: query
-        required: true
+        description: Zero-based page index (0..N)
+        required: false
         schema:
-          $ref: "#/components/schemas/Pageable"
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
+          minimum: 0
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        description: The size of the page to be returned
+        required: false
         schema:
-          type: string
+          minimum: 1
+          type: integer
+          default: 20
+      - name: sort
+        in: query
+        description: "Sorting criteria in the format: property,(asc|desc). Default\
+          \ sort order is ascending. Multiple sort criteria are supported."
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+          default:
+          - "createdAt,DESC"
       responses:
-        "200":
-          description: Page of adoption applications
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/PageApplicationResponse"
         "400":
-          description: Invalid status or pagination parameter
+          description: "Invalid status, pagination, or sort parameter"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Caller role is not permitted
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: Page of adoption applications returned
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/PageApplicationResponse"
+                $ref: "#/components/schemas/PageResponseApplicationResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
     post:
       tags:
-      - adoption-controller
+      - Adoptions
       summary: Submit an adoption application
+      description: "Allowed roles: ADOPTER. Submits an application for an open pet\
+        \ linked to the caller's owner profile and returns the created ApplicationResponse\
+        \ with a Location header."
       operationId: submit
-      parameters:
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       requestBody:
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/SubmitApplicationRequest"
+            examples:
+              Submit application:
+                description: Submit application
+                value:
+                  petId: 1
+                  homeDescription: Fenced ground-floor yard and daily morning walks
         required: true
       responses:
-        "400":
-          description: Invalid request body or validation error
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApplicationResponse"
         "404":
-          description: Pet not found
+          description: Pet or user not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ApplicationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Pet is not open for adoption
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Caller role is not ADOPTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "201":
           description: Application submitted
           content:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApplicationResponse"
-        "409":
-          description: Pet is not open for adoption
+        "400":
+          description: Invalid request body or validation error
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ApplicationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/adoptions/{id}/review:
     post:
       tags:
-      - adoption-controller
+      - Adoptions
       summary: Start review of an adoption application
+      description: "Allowed roles: ADMIN, SHELTER_STAFF. Transitions a SUBMITTED application\
+        \ to UNDER_REVIEW and returns the updated ApplicationResponse."
       operationId: startReview
       parameters:
       - name: id
@@ -994,23 +1373,27 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       responses:
-        "200":
-          description: Application moved to review
+        "403":
+          description: Caller role is not permitted
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ApplicationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Invalid application state transition
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "400":
-          description: Invalid application ID
+          description: Invalid or non-positive application ID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: Application moved to UNDER_REVIEW
           content:
             '*/*':
               schema:
@@ -1018,20 +1401,22 @@ paths:
         "404":
           description: Application not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ApplicationResponse"
-        "409":
-          description: Invalid application state transition
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ApplicationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/adoptions/{id}/reject:
     post:
       tags:
-      - adoption-controller
+      - Adoptions
       summary: Reject an adoption application
+      description: "Allowed roles: ADMIN, SHELTER_STAFF. Rejects an open application\
+        \ and returns the updated ApplicationResponse."
       operationId: reject
       parameters:
       - name: id
@@ -1040,44 +1425,51 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       responses:
-        "400":
-          description: Invalid application ID
+        "403":
+          description: Caller role is not permitted
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ApplicationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Invalid or non-positive application ID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "409":
           description: Application already decided
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ApplicationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: Application not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ApplicationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: Application rejected
           content:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApplicationResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/adoptions/{id}/home-visits:
     post:
       tags:
-      - adoption-controller
+      - Adoptions
       summary: Schedule a home visit for an application
+      description: "Allowed roles: ADMIN, SHELTER_STAFF. Schedules a home visit, moves\
+        \ the application to HOME_VISIT_SCHEDULED, reserves the pet, and returns the\
+        \ updated ApplicationResponse."
       operationId: scheduleHomeVisit
       parameters:
       - name: id
@@ -1086,14 +1478,6 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       requestBody:
         content:
           application/json:
@@ -1104,9 +1488,15 @@ paths:
         "400":
           description: Invalid request body or application ID
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ApplicationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Caller role is not permitted
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: Home visit scheduled
           content:
@@ -1116,20 +1506,29 @@ paths:
         "409":
           description: Invalid application state or pet already adopted
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ApplicationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: Application not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ApplicationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/adoptions/{id}/approve:
     post:
       tags:
-      - adoption-controller
+      - Adoptions
       summary: Approve an adoption application
+      description: "Allowed roles: ADMIN, SHELTER_STAFF. Approves the application,\
+        \ marks the pet ADOPTED, rejects competing open applications, and returns\
+        \ the updated ApplicationResponse."
       operationId: approve
       parameters:
       - name: id
@@ -1138,21 +1537,25 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       responses:
-        "400":
-          description: Invalid application ID
+        "403":
+          description: Caller role is not permitted
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ApplicationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Invalid or non-positive application ID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: "Invalid state, pet already adopted, or optimistic lock conflict"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: Adoption approved
           content:
@@ -1162,30 +1565,23 @@ paths:
         "404":
           description: Application not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ApplicationResponse"
-        "409":
-          description: Invalid state or concurrent adoption conflict
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ApplicationResponse"
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/reports/adoptions/summary:
     get:
       tags:
-      - report-controller
+      - Reports
       summary: Get adoption summary statistics
+      description: "Allowed roles: ADMIN. Returns aggregated adoption application\
+        \ counts grouped by status and approved adoptions grouped by shelter."
       operationId: adoptionSummary
-      parameters:
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       responses:
         "200":
           description: Adoption summary returned
@@ -1193,11 +1589,25 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/AdoptionSummary"
+        "403":
+          description: Caller role is not ADMIN
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/pets/{petId}/visits/page:
     get:
       tags:
-      - clinic-controller
+      - Clinic
       summary: List paginated visit history for a pet
+      description: "Allowed roles: ADMIN, SHELTER_STAFF, VETERINARIAN, or owning ADOPTER.\
+        \ Returns a 0-based PageResponse of VisitResponse records sorted by visitedAt."
       operationId: visitsPage
       parameters:
       - name: petId
@@ -1206,43 +1616,71 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: pageable
+      - name: page
         in: query
-        required: true
+        description: Zero-based page index (0..N)
+        required: false
         schema:
-          $ref: "#/components/schemas/Pageable"
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
+          minimum: 0
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        description: The size of the page to be returned
+        required: false
         schema:
-          type: string
+          minimum: 1
+          type: integer
+          default: 20
+      - name: sort
+        in: query
+        description: "Sorting criteria in the format: property,(asc|desc). Default\
+          \ sort order is ascending. Multiple sort criteria are supported."
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+          default:
+          - "visitedAt,DESC"
       responses:
-        "400":
-          description: Invalid pet ID or pagination parameter
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/PageVisitResponse"
         "404":
           description: Pet not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/PageVisitResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: "Invalid pet ID, pagination, or sort parameter"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: Page of visit records returned
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/PageVisitResponse"
+                $ref: "#/components/schemas/PageResponseVisitResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Adopter caller does not own the pet
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/pets/{petId}/vaccination-schedule:
     get:
       tags:
-      - vaccination-controller
+      - Vaccinations
       summary: Get planned vaccination schedule for a pet
+      description: "Allowed roles: any authenticated user (ADMIN, SHELTER_STAFF, VETERINARIAN,\
+        \ ADOPTER). Returns the species-specific list of planned VaccineDose items."
       operationId: schedule
       parameters:
       - name: petId
@@ -1251,23 +1689,13 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       responses:
-        "404":
-          description: Pet not found
+        "400":
+          description: Invalid or non-positive pet ID
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/VaccineDose"
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: Planned schedule returned
           content:
@@ -1276,19 +1704,99 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/VaccineDose"
-        "400":
-          description: Invalid pet ID
+        "404":
+          description: Pet not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/me:
+    get:
+      tags:
+      - Authentication
+      summary: Get the currently authenticated user's profile
+      description: "Allowed roles: any authenticated user (ADMIN, SHELTER_STAFF, VETERINARIAN,\
+        \ ADOPTER). Returns the caller's UserResponse without exposing credential\
+        \ hashes."
+      operationId: me
+      responses:
+        "404":
+          description: User not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: User profile returned
           content:
             '*/*':
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/VaccineDose"
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/adoptions/{id}:
+    get:
+      tags:
+      - Adoptions
+      summary: Get an adoption application by ID
+      description: "Allowed roles: ADMIN, SHELTER_STAFF, or the owning ADOPTER. Returns\
+        \ the ApplicationResponse."
+      operationId: get_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Application returned
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+        "400":
+          description: Invalid or non-positive application ID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Caller cannot access this application
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Application not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/adoptions/{id}/certificate:
     get:
       tags:
-      - adoption-controller
+      - Adoptions
       summary: Get adoption certificate for an approved application
+      description: "Allowed roles: ADMIN, SHELTER_STAFF, or the owning ADOPTER. Returns\
+        \ a CertificateResponse for an approved adoption application."
       operationId: certificate
       parameters:
       - name: id
@@ -1297,39 +1805,43 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: X-Demo-User
-        in: header
-        description: "User email: admin@petportal.local (ADMIN), staff@petportal.local\
-          \ (SHELTER_STAFF), vet@petportal.local (VETERINARIAN), asha@example.com\
-          \ (ADOPTER)."
-        required: true
-        schema:
-          type: string
       responses:
-        "409":
-          description: Application is not approved
+        "200":
+          description: Adoption certificate returned
           content:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CertificateResponse"
         "400":
-          description: Invalid application ID
+          description: Invalid or non-positive application ID
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/CertificateResponse"
-        "200":
-          description: Adoption certificate issued
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Caller cannot access this certificate
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/CertificateResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Application is not approved
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: Application not found
           content:
-            '*/*':
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/CertificateResponse"
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Missing or invalid access token
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
 components:
   schemas:
     UpdateUserRequest:
@@ -1343,14 +1855,17 @@ components:
           maxLength: 160
           minLength: 0
           type: string
+          description: Unique user email address
           example: newstaff@petportal.local
         fullName:
           maxLength: 120
           minLength: 0
           type: string
+          description: User full name
           example: Kiran Patel
         role:
           type: string
+          description: Assigned portal role
           example: SHELTER_STAFF
           enum:
           - ADOPTER
@@ -1359,24 +1874,55 @@ components:
           - ADMIN
         vetId:
           type: integer
+          description: Optional linked veterinarian ID (positive)
           format: int64
           example: 1
         shelterId:
           type: integer
+          description: Optional linked shelter ID (positive)
           format: int64
           example: 1
+      description: Admin request payload for full user replacement
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+        properties:
+          type: object
+          additionalProperties:
+            type: object
     UserResponse:
       type: object
       properties:
         id:
           type: integer
+          description: Unique user identifier
           format: int64
+          example: 1
         email:
           type: string
+          description: User email address
+          example: staff@petportal.local
         fullName:
           type: string
+          description: User full name
+          example: Kiran Patel
         role:
           type: string
+          description: Assigned portal role
+          example: SHELTER_STAFF
           enum:
           - ADOPTER
           - SHELTER_STAFF
@@ -1384,10 +1930,15 @@ components:
           - ADMIN
         vetId:
           type: integer
+          description: "Linked veterinarian ID, if applicable"
           format: int64
+          example: 1
         shelterId:
           type: integer
+          description: "Linked shelter ID, if applicable"
           format: int64
+          example: 1
+      description: Admin view of a portal user (never exposes password hashes)
     UpdateVaccinationRequest:
       required:
       - administeredOn
@@ -1398,37 +1949,55 @@ components:
           maxLength: 120
           minLength: 0
           type: string
-          example: DHPP
+          description: Corrected vaccine name
+          example: DHPP Booster
         administeredOn:
           type: string
+          description: Corrected administration date in yyyy-MM-dd format (cannot
+            be in the future)
           format: date
           example: 2026-12-01
         nextDueOn:
           type: string
+          description: Corrected next due date in yyyy-MM-dd format (must be on or
+            after administeredOn)
           format: date
           example: 2027-12-01
-        nextDueOnValid:
-          type: boolean
+      description: Request payload to correct an existing vaccination record
     VaccinationResponse:
       type: object
       properties:
         id:
           type: integer
+          description: Unique vaccination identifier
           format: int64
+          example: 1
         petId:
           type: integer
+          description: Pet identifier
           format: int64
+          example: 1
         vaccineName:
           type: string
+          description: Vaccine name
+          example: DHPP
         administeredOn:
           type: string
+          description: Administration date in yyyy-MM-dd format
           format: date
+          example: 2026-12-01
         nextDueOn:
           type: string
+          description: Next due date in yyyy-MM-dd format
           format: date
+          example: 2027-12-01
         reminderSentAt:
           type: string
+          description: "Reminder dispatch timestamp in ISO-8601 UTC format, or null\
+            \ if not yet sent"
           format: date-time
+          example: 2027-11-25T08:00:00Z
+      description: Recorded vaccination dose response
     UpdatePetRequest:
       required:
       - birthDate
@@ -1439,61 +2008,91 @@ components:
           maxLength: 120
           minLength: 0
           type: string
+          description: Pet name
           example: Bruno
         breed:
           maxLength: 80
           minLength: 0
           type: string
+          description: Optional breed description
           example: Labrador mix
         birthDate:
           type: string
+          description: Pet birth date in yyyy-MM-dd format (cannot be in the future)
           format: date
           example: 2023-03-01
         traits:
           maxItems: 10
           minItems: 0
           type: array
+          description: Up to 10 normalized behavioral traits
           example:
           - friendly
           - energetic
           items:
             type: string
+            description: Up to 10 normalized behavioral traits
             example: "[\"friendly\",\"energetic\"]"
         photoUrl:
           maxLength: 500
           minLength: 0
           type: string
+          description: Optional URL to a pet photo
           example: https://example.org/pets/bruno.jpg
+      description: Full replacement payload for editable pet listing fields
     PetResponse:
       type: object
       properties:
         id:
           type: integer
+          description: Unique pet identifier
           format: int64
+          example: 1
         name:
           type: string
+          description: Pet name
+          example: Bruno
         species:
           type: string
+          description: Pet species
+          example: DOG
           enum:
           - DOG
           - CAT
         breed:
           type: string
+          description: Breed description
+          example: Labrador mix
         birthDate:
           type: string
+          description: Pet birth date in yyyy-MM-dd format
           format: date
+          example: 2023-03-01
         status:
           type: string
+          description: "Adoption lifecycle status (AVAILABLE, RESERVED, or ADOPTED)"
+          example: AVAILABLE
         shelterId:
           type: integer
+          description: Hosting shelter identifier
           format: int64
+          example: 1
         photoUrl:
           type: string
+          description: Photo URL
+          example: https://example.org/pets/bruno.jpg
         traits:
           uniqueItems: true
           type: array
+          description: Sorted lowercase trait tags
+          example:
+          - calm
+          - friendly
           items:
             type: string
+            description: Sorted lowercase trait tags
+            example: "[\"calm\",\"friendly\"]"
+      description: Public pet listing response
     UpdateAppointmentRequest:
       required:
       - reason
@@ -1502,30 +2101,45 @@ components:
       properties:
         scheduledAt:
           type: string
+          description: New appointment timestamp in ISO-8601 UTC format (must be in
+            the future)
           format: date-time
-          example: 2027-01-10T09:30:00Z
+          example: 2027-01-12T11:00:00Z
         reason:
           maxLength: 500
           minLength: 0
           type: string
-          example: Annual wellness checkup
+          description: Updated appointment reason
+          example: Follow-up wellness checkup
+      description: Request payload to reschedule a veterinary appointment
     AppointmentResponse:
       type: object
       properties:
         id:
           type: integer
+          description: Unique appointment identifier
           format: int64
+          example: 1
         petId:
           type: integer
+          description: Pet identifier
           format: int64
+          example: 1
         vetId:
           type: integer
+          description: Veterinarian identifier
           format: int64
+          example: 1
         scheduledAt:
           type: string
+          description: Scheduled timestamp in ISO-8601 UTC format
           format: date-time
+          example: 2027-01-10T09:30:00Z
         reason:
           type: string
+          description: Appointment reason
+          example: Annual wellness checkup
+      description: Scheduled veterinary appointment details
     CreateUserRequest:
       required:
       - email
@@ -1537,14 +2151,17 @@ components:
           maxLength: 160
           minLength: 0
           type: string
+          description: Unique user email address
           example: newstaff@petportal.local
         fullName:
           maxLength: 120
           minLength: 0
           type: string
+          description: User full name
           example: Kiran Patel
         role:
           type: string
+          description: Assigned portal role
           example: SHELTER_STAFF
           enum:
           - ADOPTER
@@ -1553,12 +2170,15 @@ components:
           - ADMIN
         vetId:
           type: integer
+          description: Optional linked veterinarian ID (positive)
           format: int64
           example: 1
         shelterId:
           type: integer
+          description: Optional linked shelter ID (positive)
           format: int64
           example: 1
+      description: Admin request payload to create a portal user
     CreatePetRequest:
       required:
       - birthDate
@@ -1571,9 +2191,11 @@ components:
           maxLength: 120
           minLength: 0
           type: string
+          description: Pet name
           example: Bruno
         species:
           type: string
+          description: Pet species
           example: DOG
           enum:
           - DOG
@@ -1582,30 +2204,37 @@ components:
           maxLength: 80
           minLength: 0
           type: string
+          description: Optional breed description
           example: Labrador mix
         birthDate:
           type: string
+          description: Pet birth date in yyyy-MM-dd format (cannot be in the future)
           format: date
           example: 2023-03-01
         shelterId:
           type: integer
+          description: Positive identifier of the shelter hosting the pet
           format: int64
           example: 1
         traits:
           maxItems: 10
           minItems: 0
           type: array
+          description: Up to 10 normalized behavioral traits
           example:
           - friendly
           - energetic
           items:
             type: string
+            description: Up to 10 normalized behavioral traits
             example: "[\"friendly\",\"energetic\"]"
         photoUrl:
           maxLength: 500
           minLength: 0
           type: string
+          description: Optional URL to a pet photo
           example: https://example.org/pets/bruno.jpg
+      description: Request payload to create a pet listing
     RecordVisitRequest:
       required:
       - notes
@@ -1614,30 +2243,44 @@ components:
       properties:
         vetId:
           type: integer
+          description: Positive identifier of the examining veterinarian
           format: int64
           example: 1
         notes:
           maxLength: 4000
           minLength: 0
           type: string
-          example: Healthy weight and clear lungs
+          description: Clinical examination findings and care notes
+          example: "Healthy weight (18.4 kg), clear heart and lungs, normal appetite."
+      description: Request payload for a veterinarian to record clinical visit notes
     VisitResponse:
       type: object
       properties:
         id:
           type: integer
+          description: Unique visit record identifier
           format: int64
+          example: 1
         petId:
           type: integer
+          description: Pet identifier
           format: int64
+          example: 1
         vetId:
           type: integer
+          description: Examining veterinarian identifier
           format: int64
+          example: 1
         notes:
           type: string
+          description: Clinical visit notes
+          example: Healthy weight and clear lungs
         visitedAt:
           type: string
+          description: Visit timestamp in ISO-8601 UTC format
           format: date-time
+          example: 2026-12-20T11:45:00Z
+      description: Recorded medical visit summary
     RecordVaccinationRequest:
       required:
       - administeredOn
@@ -1647,26 +2290,129 @@ components:
       properties:
         vetId:
           type: integer
+          description: Positive identifier of the administering veterinarian
           format: int64
           example: 1
         vaccineName:
           maxLength: 120
           minLength: 0
           type: string
+          description: Vaccine name
           example: DHPP
         administeredOn:
           type: string
+          description: Date administered in yyyy-MM-dd format (cannot be in the future)
           format: date
           example: 2026-12-01
         nextDueOn:
           type: string
+          description: Optional next due date in yyyy-MM-dd format (must be on or
+            after administeredOn)
           format: date
           example: 2027-12-01
-        nextDueOnValid:
-          type: boolean
+      description: Request payload to record a vaccination dose
+    RegisterRequest:
+      required:
+      - email
+      - fullName
+      - password
+      type: object
+      properties:
+        email:
+          maxLength: 160
+          minLength: 0
+          type: string
+          description: Unique account email address
+          example: asha@example.com
+        password:
+          maxLength: 72
+          minLength: 8
+          pattern: "^(?=.*[A-Za-z])(?=.*\\d).*$"
+          type: string
+          description: "Account password: 8 to 72 characters with at least one letter\
+            \ and one digit"
+          example: SecretPass1
+        fullName:
+          maxLength: 120
+          minLength: 0
+          type: string
+          description: Full name of the adopter
+          example: Asha Raman
+        phone:
+          maxLength: 30
+          minLength: 0
+          type: string
+          description: Optional contact phone number
+          example: +91 98765 43210
+      description: Request payload to register a new adopter account
+    RefreshRequest:
+      required:
+      - refreshToken
+      type: object
+      properties:
+        refreshToken:
+          maxLength: 512
+          minLength: 0
+          type: string
+          description: Opaque Base64URL refresh token issued during login or a prior
+            refresh
+          example: dGhpc19pc19hbl9vcGFxdWVfcmVmcmVzaF90b2tlbl9leGFtcGxl
+      description: Opaque refresh token rotation payload
+    TokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: Signed JWT Bearer access token
+          example: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.signature
+        refreshToken:
+          type: string
+          description: Opaque Base64URL refresh token for obtaining new access tokens
+          example: dGhpc19pc19hbl9vcGFxdWVfcmVmcmVzaF90b2tlbl9leGFtcGxl
+        tokenType:
+          type: string
+          description: Authorization header token scheme
+          example: Bearer
+        expiresIn:
+          type: integer
+          description: Access token lifetime in seconds
+          format: int64
+          example: 900
+      description: Issued JWT access token and rotated opaque refresh token
+    LogoutRequest:
+      required:
+      - refreshToken
+      type: object
+      properties:
+        refreshToken:
+          maxLength: 512
+          minLength: 0
+          type: string
+          description: Opaque Base64URL refresh token to revoke
+          example: dGhpc19pc19hbl9vcGFxdWVfcmVmcmVzaF90b2tlbl9leGFtcGxl
+      description: Refresh token revocation payload for logout
+    LoginRequest:
+      required:
+      - email
+      - password
+      type: object
+      properties:
+        email:
+          maxLength: 160
+          minLength: 0
+          type: string
+          description: Registered account email address
+          example: asha@example.com
+        password:
+          maxLength: 72
+          minLength: 0
+          type: string
+          description: "Account password (8 to 72 characters, at least one letter\
+            \ and one digit)"
+          example: SecretPass1
+      description: Credentials for logging in
     BookAppointmentRequest:
       required:
-      - ownerId
       - petId
       - reason
       - scheduledAt
@@ -1675,67 +2421,62 @@ components:
       properties:
         petId:
           type: integer
-          format: int64
-          example: 1
-        ownerId:
-          type: integer
+          description: Positive identifier of the owned pet
           format: int64
           example: 1
         vetId:
           type: integer
+          description: Positive identifier of the veterinarian
           format: int64
           example: 1
         scheduledAt:
           type: string
+          description: Appointment date and time in ISO-8601 UTC format (must be in
+            the future)
           format: date-time
           example: 2027-01-10T09:30:00Z
         reason:
           maxLength: 500
           minLength: 0
           type: string
-          example: Annual wellness checkup
+          description: Reason for the veterinary appointment
+          example: Annual wellness checkup and weight review
+      description: Request payload for an owner to book a veterinary appointment
     SubmitApplicationRequest:
       required:
-      - applicantEmail
-      - applicantName
       - homeDescription
       - petId
       type: object
       properties:
         petId:
           type: integer
+          description: Positive identifier of the pet to adopt
           format: int64
           example: 1
-        applicantName:
-          maxLength: 120
-          minLength: 0
-          type: string
-          example: Asha Raman
-        applicantEmail:
-          maxLength: 160
-          minLength: 0
-          type: string
-          example: asha@example.com
-        applicantPhone:
-          pattern: "^[+0-9 ()-]{7,30}$"
-          type: string
-          example: +91 98765 43210
         homeDescription:
           maxLength: 1000
           minLength: 0
           type: string
-          example: Fenced yard and family at home
+          description: Description of the applicant's home environment and experience
+          example: Fenced garden and prior experience caring for adult dogs
+      description: Request payload to submit an adoption application
     ApplicationResponse:
       type: object
       properties:
         id:
           type: integer
+          description: Unique application identifier
           format: int64
+          example: 1
         petId:
           type: integer
+          description: Target pet identifier
           format: int64
+          example: 1
         status:
           type: string
+          description: Current application workflow status
+          example: SUBMITTED
           enum:
           - SUBMITTED
           - UNDER_REVIEW
@@ -1744,15 +2485,25 @@ components:
           - REJECTED
         homeVisitTimes:
           type: array
+          description: Scheduled home visit timestamps in ISO-8601 UTC format
+          example:
+          - 2027-01-05T10:00:00Z
           items:
             type: string
+            description: Scheduled home visit timestamps in ISO-8601 UTC format
             format: date-time
         createdAt:
           type: string
+          description: Submission timestamp in ISO-8601 UTC format
           format: date-time
+          example: 2026-12-20T09:15:00Z
         decidedAt:
           type: string
+          description: "Decision timestamp in ISO-8601 UTC format, or null while open"
           format: date-time
+          example: 2026-12-22T14:30:00Z
+      description: Adoption application state response without exposing applicant
+        contact details
     ScheduleHomeVisitRequest:
       required:
       - scheduledAt
@@ -1760,8 +2511,11 @@ components:
       properties:
         scheduledAt:
           type: string
+          description: Scheduled visit timestamp in ISO-8601 UTC format (must be present
+            or future)
           format: date-time
           example: 2027-01-05T10:00:00Z
+      description: Request payload to schedule a pre-adoption home visit
     PatchUserRequest:
       type: object
       properties:
@@ -1770,15 +2524,18 @@ components:
           minLength: 0
           pattern: (?s).*\S.*
           type: string
+          description: Updated email address
           example: updated@petportal.local
         fullName:
           maxLength: 120
           minLength: 0
           pattern: (?s).*\S.*
           type: string
+          description: Updated full name
           example: Kiran Patel
         role:
           type: string
+          description: Updated portal role
           example: ADMIN
           enum:
           - ADOPTER
@@ -1787,12 +2544,15 @@ components:
           - ADMIN
         vetId:
           type: integer
+          description: Optional linked veterinarian ID (positive)
           format: int64
           example: 1
         shelterId:
           type: integer
+          description: Optional linked shelter ID (positive)
           format: int64
           example: 1
+      description: Admin partial update payload; null fields are left unchanged
     PatchPetRequest:
       type: object
       properties:
@@ -1801,258 +2561,236 @@ components:
           minLength: 0
           pattern: (?s).*\S.*
           type: string
+          description: "Updated pet name (when provided, must not be blank)"
           example: Bruno
         breed:
           maxLength: 80
           minLength: 0
           type: string
+          description: Updated breed description
           example: Labrador mix
         birthDate:
           type: string
+          description: Updated birth date in yyyy-MM-dd format (cannot be in the future)
           format: date
           example: 2023-03-01
         traits:
           maxItems: 10
           minItems: 0
           type: array
+          description: Replacement trait list (up to 10 items)
           example:
           - friendly
           - energetic
           items:
             type: string
+            description: Replacement trait list (up to 10 items)
             example: "[\"friendly\",\"energetic\"]"
         photoUrl:
           maxLength: 500
           minLength: 0
           type: string
+          description: Updated photo URL
           example: https://example.org/pets/bruno.jpg
-    PageUserResponse:
+      description: Partial update payload; null fields are left unchanged
+    PageResponseUserResponse:
       type: object
       properties:
-        totalElements:
-          type: integer
-          format: int64
-        totalPages:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
         content:
           type: array
+          description: Items on the current page
           items:
             $ref: "#/components/schemas/UserResponse"
-        number:
+        page:
           type: integer
+          description: 0-based current page index
           format: int32
-        sort:
-          type: array
-          items:
-            $ref: "#/components/schemas/SortObject"
-        numberOfElements:
+          example: 0
+        size:
           type: integer
+          description: "Requested page size (default 20, max 100)"
           format: int32
-        first:
-          type: boolean
-        last:
-          type: boolean
-        pageable:
-          $ref: "#/components/schemas/PageableObject"
-        empty:
-          type: boolean
-    PageableObject:
-      type: object
-      properties:
-        offset:
+          example: 20
+        totalElements:
           type: integer
+          description: Total matching items across all pages
           format: int64
-        sort:
-          type: array
-          items:
-            $ref: "#/components/schemas/SortObject"
-        paged:
-          type: boolean
-        pageNumber:
+          example: 42
+        totalPages:
           type: integer
+          description: Total number of pages
           format: int32
-        pageSize:
-          type: integer
-          format: int32
-        unpaged:
-          type: boolean
-    SortObject:
-      type: object
-      properties:
-        direction:
-          type: string
-        nullHandling:
-          type: string
-        ascending:
-          type: boolean
-        property:
-          type: string
-        ignoreCase:
-          type: boolean
+          example: 3
+      description: 0-based paginated response envelope
     AdoptionSummary:
       type: object
       properties:
         totalApplications:
           type: integer
+          description: Total adoption applications submitted
           format: int64
+          example: 12
         applicationsByStatus:
           type: object
           additionalProperties:
             type: integer
+            description: Application counts keyed by ApplicationStatus
             format: int64
+          description: Application counts keyed by ApplicationStatus
+          example:
+            SUBMITTED: 4
+            APPROVED: 6
+            REJECTED: 2
         approvalsByShelter:
           type: object
           additionalProperties:
             type: integer
+            description: Approved adoption counts keyed by shelter name
             format: int64
-    PagePetResponse:
+          description: Approved adoption counts keyed by shelter name
+          example:
+            Hope Paws Shelter: 6
+      description: Adoption statistics breakdown by status and shelter
+    PageResponsePetResponse:
       type: object
       properties:
-        totalElements:
-          type: integer
-          format: int64
-        totalPages:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
         content:
           type: array
+          description: Items on the current page
           items:
             $ref: "#/components/schemas/PetResponse"
-        number:
-          type: integer
-          format: int32
-        sort:
-          type: array
-          items:
-            $ref: "#/components/schemas/SortObject"
-        numberOfElements:
-          type: integer
-          format: int32
-        first:
-          type: boolean
-        last:
-          type: boolean
-        pageable:
-          $ref: "#/components/schemas/PageableObject"
-        empty:
-          type: boolean
-    Pageable:
-      type: object
-      properties:
         page:
-          minimum: 0
           type: integer
+          description: 0-based current page index
           format: int32
+          example: 0
         size:
-          minimum: 1
           type: integer
+          description: "Requested page size (default 20, max 100)"
           format: int32
-        sort:
-          type: array
-          items:
-            type: string
-    PageVisitResponse:
-      type: object
-      properties:
+          example: 20
         totalElements:
           type: integer
+          description: Total matching items across all pages
           format: int64
+          example: 42
         totalPages:
           type: integer
+          description: Total number of pages
           format: int32
-        size:
-          type: integer
-          format: int32
+          example: 3
+      description: 0-based paginated response envelope
+    PageResponseVisitResponse:
+      type: object
+      properties:
         content:
           type: array
+          description: Items on the current page
           items:
             $ref: "#/components/schemas/VisitResponse"
-        number:
+        page:
           type: integer
+          description: 0-based current page index
           format: int32
-        sort:
-          type: array
-          items:
-            $ref: "#/components/schemas/SortObject"
-        numberOfElements:
+          example: 0
+        size:
           type: integer
+          description: "Requested page size (default 20, max 100)"
           format: int32
-        first:
-          type: boolean
-        last:
-          type: boolean
-        pageable:
-          $ref: "#/components/schemas/PageableObject"
-        empty:
-          type: boolean
+          example: 20
+        totalElements:
+          type: integer
+          description: Total matching items across all pages
+          format: int64
+          example: 42
+        totalPages:
+          type: integer
+          description: Total number of pages
+          format: int32
+          example: 3
+      description: 0-based paginated response envelope
     VaccineDose:
       type: object
       properties:
         vaccineName:
           type: string
+          description: Vaccine name
+          example: DHPP
         doseNumber:
           type: integer
+          description: Sequential dose number
           format: int32
+          example: 1
         dueOn:
           type: string
+          description: Recommended due date in yyyy-MM-dd format
           format: date
-    PageApplicationResponse:
+          example: 2026-03-01
+      description: Planned vaccination dose entry
+    PageResponseApplicationResponse:
       type: object
       properties:
-        totalElements:
-          type: integer
-          format: int64
-        totalPages:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
         content:
           type: array
+          description: Items on the current page
           items:
             $ref: "#/components/schemas/ApplicationResponse"
-        number:
+        page:
           type: integer
+          description: 0-based current page index
           format: int32
-        sort:
-          type: array
-          items:
-            $ref: "#/components/schemas/SortObject"
-        numberOfElements:
+          example: 0
+        size:
           type: integer
+          description: "Requested page size (default 20, max 100)"
           format: int32
-        first:
-          type: boolean
-        last:
-          type: boolean
-        pageable:
-          $ref: "#/components/schemas/PageableObject"
-        empty:
-          type: boolean
+          example: 20
+        totalElements:
+          type: integer
+          description: Total matching items across all pages
+          format: int64
+          example: 42
+        totalPages:
+          type: integer
+          description: Total number of pages
+          format: int32
+          example: 3
+      description: 0-based paginated response envelope
     CertificateResponse:
       type: object
       properties:
         certificateNumber:
           type: string
+          description: Unique certificate number
+          example: PAC-1
         petName:
           type: string
+          description: Adopted pet name
+          example: Bruno
         species:
           type: string
+          description: Adopted pet species
+          example: DOG
           enum:
           - DOG
           - CAT
         adopterName:
           type: string
+          description: Approved adopter full name
+          example: Asha Raman
         shelterName:
           type: string
+          description: Originating shelter name
+          example: Hope Paws Shelter
         issuedAt:
           type: string
+          description: Issuance timestamp in ISO-8601 UTC format
           format: date-time
+          example: 2026-12-22T14:30:00Z
+      description: Issued adoption certificate details for an approved adoption
+  securitySchemes:
+    bearerAuth:
+      type: http
+      description: JWT Bearer access token obtained from /api/v1/auth/login or /api/v1/auth/refresh
+      scheme: bearer
+      bearerFormat: JWT

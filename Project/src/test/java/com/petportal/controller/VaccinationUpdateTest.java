@@ -12,11 +12,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petportal.model.Shelter;
 import com.petportal.repository.ShelterRepository;
 import com.petportal.model.AppUser;
-import com.petportal.repository.AppUserRepository;
-import com.petportal.common.web.DemoUserInterceptor;
 import com.petportal.model.Role;
+import com.petportal.model.Vaccination;
 import com.petportal.model.Vet;
+import com.petportal.repository.AppUserRepository;
+import com.petportal.repository.VaccinationRepository;
 import com.petportal.repository.VetRepository;
+import com.petportal.security.JwtService;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -27,8 +29,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import com.petportal.model.Vaccination;
-import com.petportal.repository.VaccinationRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -52,14 +52,17 @@ class VaccinationUpdateTest {
     @Autowired
     private AppUserRepository appUserRepository;
 
+    @Autowired
+    private JwtService jwtService;
+
     @Test
     void putCorrectsVaccinationAndResetsReminderWhenNextDueOnChanges() throws Exception {
-        ensureAdminUser();
+        String adminBearer = adminBearer();
         long petId = createPet("Simba");
         long vetId = vetRepository.save(new Vet("Dr. Priya", "LIC-" + UUID.randomUUID())).getId();
 
         long vaccId = send(post("/api/v1/pets/{petId}/vaccinations", petId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", adminBearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -76,7 +79,7 @@ class VaccinationUpdateTest {
         vaccinationRepository.save(entity);
 
         JsonNode unchangedDue = send(put("/api/v1/pets/{petId}/vaccinations/{id}", petId, vaccId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", adminBearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -90,7 +93,7 @@ class VaccinationUpdateTest {
         assertThat(unchangedDue.get("reminderSentAt").isNull()).isFalse();
 
         JsonNode changedDue = send(put("/api/v1/pets/{petId}/vaccinations/{id}", petId, vaccId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", adminBearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -106,13 +109,13 @@ class VaccinationUpdateTest {
 
     @Test
     void putValidatesDatesAndOwnershipAndDeleteRemovesRecord() throws Exception {
-        ensureAdminUser();
+        String adminBearer = adminBearer();
         long petA = createPet("PetA");
         long petB = createPet("PetB");
         long vetId = vetRepository.save(new Vet("Dr. Arjun", "LIC-" + UUID.randomUUID())).getId();
 
         long vaccId = send(post("/api/v1/pets/{petId}/vaccinations", petA)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", adminBearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -125,7 +128,7 @@ class VaccinationUpdateTest {
                 status().isCreated()).get("id").asLong();
 
         mockMvc.perform(put("/api/v1/pets/{petId}/vaccinations/{id}", petA, vaccId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", adminBearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -138,7 +141,7 @@ class VaccinationUpdateTest {
                 .andExpect(jsonPath("$.errors").isArray());
 
         mockMvc.perform(put("/api/v1/pets/{petId}/vaccinations/{id}", petB, vaccId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", adminBearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -150,28 +153,29 @@ class VaccinationUpdateTest {
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(delete("/api/v1/pets/{petId}/vaccinations/{id}", petB, vaccId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local"))
+                        .header("Authorization", adminBearer))
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(delete("/api/v1/pets/{petId}/vaccinations/{id}", petA, vaccId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local"))
+                        .header("Authorization", adminBearer))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(delete("/api/v1/pets/{petId}/vaccinations/{id}", petA, vaccId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local"))
+                        .header("Authorization", adminBearer))
                 .andExpect(status().isNotFound());
     }
 
-    private void ensureAdminUser() {
-        if (appUserRepository.findByEmailIgnoreCase("admin@petportal.local").isEmpty()) {
-            appUserRepository.save(new AppUser("admin@petportal.local", "Portal Admin", Role.ADMIN, null, null));
-        }
+    private String adminBearer() {
+        AppUser admin = appUserRepository.findByEmailIgnoreCase("admin@petportal.local")
+                .orElseGet(() -> appUserRepository.save(
+                        new AppUser("admin@petportal.local", "Portal Admin", Role.ADMIN, null, null)));
+        return "Bearer " + jwtService.generateAccessToken(admin);
     }
 
     private long createPet(String name) throws Exception {
         long shelterId = shelterRepository.save(new Shelter("Vacc Shelter", "Bengaluru")).getId();
         return send(post("/api/v1/pets")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", adminBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

@@ -17,11 +17,11 @@ import com.petportal.model.PetSpecies;
 import com.petportal.model.Shelter;
 import com.petportal.repository.ShelterRepository;
 import com.petportal.model.AppUser;
-import com.petportal.repository.AppUserRepository;
-import com.petportal.common.web.DemoUserInterceptor;
 import com.petportal.model.Role;
 import com.petportal.model.Vet;
+import com.petportal.repository.AppUserRepository;
 import com.petportal.repository.VetRepository;
+import com.petportal.security.JwtService;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -61,14 +61,23 @@ class AppointmentUpdateTest {
     @Autowired
     private AppUserRepository appUserRepository;
 
+    @Autowired
+    private JwtService jwtService;
+
     @Test
     void rescheduleAllowsKeepingOwnSlotRejectsDoubleBookingAndCancelDeletes() throws Exception {
-        if (appUserRepository.findByEmailIgnoreCase("admin@petportal.local").isEmpty()) {
-            appUserRepository.save(new AppUser("admin@petportal.local", "Portal Admin", Role.ADMIN, null, null));
-        }
+        AppUser admin = appUserRepository.findByEmailIgnoreCase("admin@petportal.local")
+                .orElseGet(() -> appUserRepository.save(
+                        new AppUser("admin@petportal.local", "Portal Admin", Role.ADMIN, null, null)));
+        String adminBearer = "Bearer " + jwtService.generateAccessToken(admin);
+
+        String adopterEmail = "appt-" + UUID.randomUUID() + "@example.com";
+        AppUser adopter = appUserRepository.save(
+                new AppUser(adopterEmail, "Karthik", Role.ADOPTER, null, null));
+        String adopterBearer = "Bearer " + jwtService.generateAccessToken(adopter);
 
         Shelter shelter = shelterRepository.save(new Shelter("Clinic Shelter", "Hyderabad"));
-        Owner owner = ownerRepository.save(new Owner("Karthik", UUID.randomUUID() + "@example.com", "+91 90000 11111"));
+        Owner owner = ownerRepository.save(new Owner("Karthik", adopterEmail, "+91 90000 11111", adopter));
         Pet petA = createOwnedPet("Max", shelter, owner);
         Pet petB = createOwnedPet("Bella", shelter, owner);
         Vet vet = vetRepository.save(new Vet("Dr. Nair", "LIC-" + UUID.randomUUID()));
@@ -77,11 +86,11 @@ class AppointmentUpdateTest {
         Instant slotTwo = Instant.now().plus(6, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
         Instant slotThree = Instant.now().plus(7, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
 
-        long apptA = bookAppointment(petA.getId(), owner.getId(), vet.getId(), slotOne, "Initial checkup");
-        bookAppointment(petB.getId(), owner.getId(), vet.getId(), slotTwo, "Dental checkup");
+        long apptA = bookAppointment(adopterBearer, petA.getId(), vet.getId(), slotOne, "Initial checkup");
+        bookAppointment(adopterBearer, petB.getId(), vet.getId(), slotTwo, "Dental checkup");
 
         JsonNode sameSlot = send(put("/api/v1/appointments/{id}", apptA)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", adminBearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"scheduledAt":"%s","reason":"Updated checkup notes"}
@@ -91,7 +100,7 @@ class AppointmentUpdateTest {
         assertThat(sameSlot.get("reason").asText()).isEqualTo("Updated checkup notes");
 
         mockMvc.perform(put("/api/v1/appointments/{id}", apptA)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", adminBearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"scheduledAt":"%s","reason":"Conflicting slot"}
@@ -99,7 +108,7 @@ class AppointmentUpdateTest {
                 .andExpect(status().isConflict());
 
         JsonNode moved = send(put("/api/v1/appointments/{id}", apptA)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", adminBearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"scheduledAt":"%s","reason":"Rescheduled wellness visit"}
@@ -109,7 +118,7 @@ class AppointmentUpdateTest {
 
         Instant past = Instant.now().minus(1, ChronoUnit.DAYS);
         mockMvc.perform(put("/api/v1/appointments/{id}", apptA)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", adminBearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"scheduledAt":"%s","reason":""}
@@ -118,15 +127,15 @@ class AppointmentUpdateTest {
                 .andExpect(jsonPath("$.errors").isArray());
 
         mockMvc.perform(delete("/api/v1/appointments/{id}", apptA)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local"))
+                        .header("Authorization", adminBearer))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(delete("/api/v1/appointments/{id}", apptA)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local"))
+                        .header("Authorization", adminBearer))
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(put("/api/v1/appointments/{id}", 999_999L)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", adminBearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"scheduledAt":"%s","reason":"Missing"}
@@ -141,20 +150,19 @@ class AppointmentUpdateTest {
         return petRepository.save(pet);
     }
 
-    private long bookAppointment(long petId, long ownerId, long vetId, Instant scheduledAt, String reason)
+    private long bookAppointment(String bearerToken, long petId, long vetId, Instant scheduledAt, String reason)
             throws Exception {
         return send(post("/api/v1/appointments")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", bearerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "petId": %d,
-                                  "ownerId": %d,
                                   "vetId": %d,
                                   "scheduledAt": "%s",
                                   "reason": "%s"
                                 }
-                                """.formatted(petId, ownerId, vetId, scheduledAt, reason)),
+                                """.formatted(petId, vetId, scheduledAt, reason)),
                 status().isCreated()).get("id").asLong();
     }
 

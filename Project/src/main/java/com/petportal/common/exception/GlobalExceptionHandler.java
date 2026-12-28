@@ -1,7 +1,9 @@
 package com.petportal.common.exception;
 
 import jakarta.persistence.OptimisticLockException;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Path;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -17,6 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -36,6 +40,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
     private static final String PROBLEM_BASE_URI = "https://petportal.example/problems/";
+    private static final String VALIDATION_FAILED_SLUG = "validation-failed";
+    private static final String VALIDATION_FAILED_TITLE = "Validation failed";
+    private static final String VALIDATION_FAILED_DETAIL = "One or more fields are invalid.";
+    private static final String ERRORS_PROPERTY = "errors";
+    private static final String FIELD_KEY = "field";
+    private static final String MESSAGE_KEY = "message";
+    private static final String DEFAULT_INVALID_MESSAGE = "invalid";
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ProblemDetail> handleNotFound(ResourceNotFoundException ex) {
@@ -59,12 +70,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(UnauthenticatedException.class)
     public ResponseEntity<ProblemDetail> handleUnauthenticated(UnauthenticatedException ex) {
-        return respond(buildProblem(HttpStatus.UNAUTHORIZED, "unauthenticated", "Authentication required", ex.getMessage()));
+        return respond(buildProblem(HttpStatus.UNAUTHORIZED, "unauthorized", "Authentication required", ex.getMessage()));
     }
 
-    @ExceptionHandler(ForbiddenRoleException.class)
-    public ResponseEntity<ProblemDetail> handleForbiddenRole(ForbiddenRoleException ex) {
-        return respond(buildProblem(HttpStatus.FORBIDDEN, "forbidden-role", "Role not allowed", ex.getMessage()));
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ProblemDetail> handleForbidden(AccessDeniedException ex) {
+        return respond(buildProblem(HttpStatus.FORBIDDEN, "forbidden", "Access denied",
+                "You do not have permission to perform this action."));
     }
 
     /** Two requests changed the same row (NFR-05): the loser gets 409 and must reload. */
@@ -88,17 +100,30 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 "Invalid value for parameter '" + ex.getName() + "'."));
     }
 
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidSortProperty(PropertyReferenceException ex) {
+        return respond(buildProblem(HttpStatus.BAD_REQUEST, "invalid-sort", "Invalid sort parameter",
+                "Unsupported sort property '" + ex.getPropertyName() + "'."));
+    }
+
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ProblemDetail> handleConstraintViolation(ConstraintViolationException ex) {
         List<Map<String, String>> errors = ex.getConstraintViolations().stream()
                 .map(v -> Map.of(
-                        "field", v.getPropertyPath().toString(),
-                        "message", Objects.toString(v.getMessage(), "invalid")))
+                        FIELD_KEY, leafFieldName(v),
+                        MESSAGE_KEY, Objects.toString(v.getMessage(), DEFAULT_INVALID_MESSAGE)))
                 .toList();
-        ProblemDetail problem = buildProblem(HttpStatus.BAD_REQUEST, "validation-failed", "Validation failed",
-                "One or more fields are invalid.");
-        problem.setProperty("errors", errors);
-        return respond(problem);
+        return respond(validationProblem(HttpStatus.BAD_REQUEST, errors));
+    }
+
+    private String leafFieldName(ConstraintViolation<?> violation) {
+        String leaf = violation.getPropertyPath().toString();
+        for (Path.Node node : violation.getPropertyPath()) {
+            if (node.getName() != null && !node.getName().isBlank()) {
+                leaf = node.getName();
+            }
+        }
+        return leaf;
     }
 
     @ExceptionHandler(Exception.class)
@@ -134,15 +159,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         List<Map<String, String>> errors = ex.getBindingResult().getAllErrors().stream()
                 .map(this::toFieldError)
                 .toList();
-        ProblemDetail problem = buildProblem(status, "validation-failed", "Validation failed",
-                "One or more fields are invalid.");
-        problem.setProperty("errors", errors);
-        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);
+        return ResponseEntity.status(status)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(validationProblem(status, errors));
+    }
+
+    private ProblemDetail validationProblem(HttpStatusCode status, List<Map<String, String>> errors) {
+        ProblemDetail problem = buildProblem(status, VALIDATION_FAILED_SLUG, VALIDATION_FAILED_TITLE,
+                VALIDATION_FAILED_DETAIL);
+        problem.setProperty(ERRORS_PROPERTY, errors);
+        return problem;
     }
 
     private Map<String, String> toFieldError(ObjectError error) {
         String field = error instanceof FieldError fieldError ? fieldError.getField() : error.getObjectName();
-        return Map.of("field", field, "message", Objects.toString(error.getDefaultMessage(), "invalid"));
+        return Map.of(FIELD_KEY, field, MESSAGE_KEY, Objects.toString(error.getDefaultMessage(), DEFAULT_INVALID_MESSAGE));
     }
 
     private ProblemDetail buildProblem(HttpStatusCode status, String slug, String title, String detail) {

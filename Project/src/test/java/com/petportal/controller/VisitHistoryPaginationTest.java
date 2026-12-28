@@ -10,11 +10,13 @@ import com.petportal.model.PetSpecies;
 import com.petportal.model.Shelter;
 import com.petportal.repository.ShelterRepository;
 import com.petportal.model.AppUser;
-import com.petportal.repository.AppUserRepository;
-import com.petportal.common.web.DemoUserInterceptor;
 import com.petportal.model.Role;
 import com.petportal.model.Vet;
+import com.petportal.model.VisitRecord;
+import com.petportal.repository.AppUserRepository;
 import com.petportal.repository.VetRepository;
+import com.petportal.repository.VisitRecordRepository;
+import com.petportal.security.JwtService;
 import java.time.LocalDate;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -22,8 +24,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
-import com.petportal.model.VisitRecord;
-import com.petportal.repository.VisitRecordRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -47,11 +47,15 @@ class VisitHistoryPaginationTest {
     @Autowired
     private AppUserRepository appUserRepository;
 
+    @Autowired
+    private JwtService jwtService;
+
     @Test
     void visitsPageReturnsPaginatedSortedResultsAndCapsMaxSize() throws Exception {
-        if (appUserRepository.findByEmailIgnoreCase("vet@petportal.local").isEmpty()) {
-            appUserRepository.save(new AppUser("vet@petportal.local", "Clinic Vet", Role.VETERINARIAN, null, null));
-        }
+        AppUser vetUser = appUserRepository.findByEmailIgnoreCase("vet@petportal.local")
+                .orElseGet(() -> appUserRepository.save(
+                        new AppUser("vet@petportal.local", "Clinic Vet", Role.VETERINARIAN, null, null)));
+        String vetBearer = "Bearer " + jwtService.generateAccessToken(vetUser);
 
         Shelter shelter = shelterRepository.save(new Shelter("Visit Page Shelter", "Pune"));
         Pet pet = petRepository.save(new Pet("Milo", PetSpecies.CAT, "Tabby",
@@ -64,7 +68,7 @@ class VisitHistoryPaginationTest {
         }
 
         mockMvc.perform(get("/api/v1/pets/{petId}/visits/page", pet.getId())
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "vet@petportal.local"))
+                        .header("Authorization", vetBearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.size").value(20))
                 .andExpect(jsonPath("$.totalElements").value(5))
@@ -72,7 +76,7 @@ class VisitHistoryPaginationTest {
                 .andExpect(jsonPath("$.content[4].notes").value("Visit note 1"));
 
         mockMvc.perform(get("/api/v1/pets/{petId}/visits/page", pet.getId())
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "vet@petportal.local")
+                        .header("Authorization", vetBearer)
                         .param("page", "1")
                         .param("size", "2"))
                 .andExpect(status().isOk())
@@ -82,13 +86,13 @@ class VisitHistoryPaginationTest {
                 .andExpect(jsonPath("$.content[1].notes").value("Visit note 2"));
 
         mockMvc.perform(get("/api/v1/pets/{petId}/visits/page", pet.getId())
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "vet@petportal.local")
+                        .header("Authorization", vetBearer)
                         .param("size", "500"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.size").value(100));
 
         mockMvc.perform(get("/api/v1/pets/{petId}/visits/page", 999_999L)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "vet@petportal.local"))
+                        .header("Authorization", vetBearer))
                 .andExpect(status().isNotFound());
     }
 }

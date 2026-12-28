@@ -15,11 +15,11 @@ import com.petportal.model.PetSpecies;
 import com.petportal.model.Shelter;
 import com.petportal.repository.ShelterRepository;
 import com.petportal.model.AppUser;
-import com.petportal.repository.AppUserRepository;
-import com.petportal.common.web.DemoUserInterceptor;
 import com.petportal.model.Role;
 import com.petportal.model.Vet;
+import com.petportal.repository.AppUserRepository;
 import com.petportal.repository.VetRepository;
+import com.petportal.security.JwtService;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.LocalDate;
 import java.util.Set;
@@ -64,11 +64,15 @@ class NPlusOneQueryTest {
     @Autowired
     private AppUserRepository appUserRepository;
 
+    @Autowired
+    private JwtService jwtService;
+
     @Test
     void listEndpointsAvoidNPlusOneQueries() throws Exception {
-        if (appUserRepository.findByEmailIgnoreCase("admin@petportal.local").isEmpty()) {
-            appUserRepository.save(new AppUser("admin@petportal.local", "Portal Admin", Role.ADMIN, null, null));
-        }
+        AppUser admin = appUserRepository.findByEmailIgnoreCase("admin@petportal.local")
+                .orElseGet(() -> appUserRepository.save(
+                        new AppUser("admin@petportal.local", "Portal Admin", Role.ADMIN, null, null)));
+        String adminBearer = "Bearer " + jwtService.generateAccessToken(admin);
 
         Shelter shelter = shelterRepository.save(new Shelter("Query Test Shelter", "Bengaluru"));
         Pet pet = petRepository.save(new Pet("Buddy", PetSpecies.DOG, "Beagle",
@@ -95,7 +99,7 @@ class NPlusOneQueryTest {
 
         stats.clear();
         mockMvc.perform(get("/api/v1/adoptions")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", adminBearer)
                         .param("size", "20"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(20));
@@ -113,7 +117,7 @@ class NPlusOneQueryTest {
 
         stats.clear();
         mockMvc.perform(get("/api/v1/pets/{petId}/visits", pet.getId())
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local"))
+                        .header("Authorization", adminBearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(10));
         long visitQueries = stats.getPrepareStatementCount();

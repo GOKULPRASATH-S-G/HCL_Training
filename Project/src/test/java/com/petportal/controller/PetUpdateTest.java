@@ -14,11 +14,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petportal.model.Shelter;
 import com.petportal.repository.ShelterRepository;
 import com.petportal.model.AppUser;
-import com.petportal.repository.AppUserRepository;
-import com.petportal.common.web.DemoUserInterceptor;
 import com.petportal.model.Role;
 import com.petportal.model.Vet;
+import com.petportal.repository.AppUserRepository;
 import com.petportal.repository.VetRepository;
+import com.petportal.security.JwtService;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
@@ -50,13 +50,16 @@ class PetUpdateTest {
     @Autowired
     private AppUserRepository appUserRepository;
 
+    @Autowired
+    private JwtService jwtService;
+
     @Test
     void putReplacesEditableFieldsAndNormalizesTraitsWithoutChangingStatus() throws Exception {
         ensureUser("admin@petportal.local", "Portal Admin", Role.ADMIN);
         long petId = createPet("Bruno");
 
         JsonNode updated = send(put("/api/v1/pets/{id}", petId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", bearer("admin@petportal.local"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -85,7 +88,7 @@ class PetUpdateTest {
         long petId = createPet("Luna");
 
         JsonNode patched = send(patch("/api/v1/pets/{id}", petId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", bearer("admin@petportal.local"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"breed": "Poodle mix"}
@@ -106,7 +109,7 @@ class PetUpdateTest {
         long petId = createPet("Milo");
 
         mockMvc.perform(put("/api/v1/pets/{id}", petId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", bearer("admin@petportal.local"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"  ","birthDate":"2023-03-01"}
@@ -115,7 +118,7 @@ class PetUpdateTest {
                 .andExpect(jsonPath("$.errors").isArray());
 
         mockMvc.perform(patch("/api/v1/pets/{id}", petId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", bearer("admin@petportal.local"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"   ","birthDate":"2999-01-01"}
@@ -124,7 +127,7 @@ class PetUpdateTest {
                 .andExpect(jsonPath("$.errors").isArray());
 
         mockMvc.perform(put("/api/v1/pets/{id}", 999_999L)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", bearer("admin@petportal.local"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"Ghost","birthDate":"2023-03-01"}
@@ -132,7 +135,7 @@ class PetUpdateTest {
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(patch("/api/v1/pets/{id}", 999_999L)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", bearer("admin@petportal.local"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"Ghost"}
@@ -140,7 +143,7 @@ class PetUpdateTest {
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(delete("/api/v1/pets/{id}", 999_999L)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local"))
+                        .header("Authorization", bearer("admin@petportal.local")))
                 .andExpect(status().isNotFound());
     }
 
@@ -150,7 +153,7 @@ class PetUpdateTest {
         long petId = createPet("Biscuit");
 
         mockMvc.perform(delete("/api/v1/pets/{id}", petId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local"))
+                        .header("Authorization", bearer("admin@petportal.local")))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/v1/pets/{id}", petId))
@@ -165,32 +168,29 @@ class PetUpdateTest {
         long petId = createPet("Coco");
 
         long appId = send(post("/api/v1/adoptions")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, email)
+                        .header("Authorization", bearer(email))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "petId": %d,
-                                  "applicantName": "Asha",
-                                  "applicantEmail": "%s",
-                                  "applicantPhone": "+91 98765 00001",
                                   "homeDescription": "Large yard and prior pet experience"
                                 }
-                                """.formatted(petId, email)),
+                                """.formatted(petId)),
                 status().isCreated()).get("id").asLong();
 
         send(post("/api/v1/adoptions/{id}/review", appId)
-                .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local"), status().isOk());
+                .header("Authorization", bearer("admin@petportal.local")), status().isOk());
         String visitTime = Instant.now().plus(2, ChronoUnit.DAYS).toString();
         send(post("/api/v1/adoptions/{id}/home-visits", appId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", bearer("admin@petportal.local"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"scheduledAt\":\"" + visitTime + "\"}"),
                 status().isOk());
         send(post("/api/v1/adoptions/{id}/approve", appId)
-                .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local"), status().isOk());
+                .header("Authorization", bearer("admin@petportal.local")), status().isOk());
 
         mockMvc.perform(delete("/api/v1/pets/{id}", petId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local"))
+                        .header("Authorization", bearer("admin@petportal.local")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Pet " + petId + " has adoption history and cannot be deleted."));
     }
@@ -202,7 +202,7 @@ class PetUpdateTest {
         long vetId = vetRepository.save(new Vet("Dr. Meera", "LIC-" + UUID.randomUUID())).getId();
 
         send(post("/api/v1/pets/{petId}/vaccinations", petId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", bearer("admin@petportal.local"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -215,8 +215,13 @@ class PetUpdateTest {
                 status().isCreated());
 
         mockMvc.perform(delete("/api/v1/pets/{id}", petId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local"))
+                        .header("Authorization", bearer("admin@petportal.local")))
                 .andExpect(status().isConflict());
+    }
+
+    private String bearer(String email) {
+        AppUser user = appUserRepository.findByEmailIgnoreCase(email).orElseThrow();
+        return "Bearer " + jwtService.generateAccessToken(user);
     }
 
     private void ensureUser(String email, String fullName, Role role) {
@@ -228,7 +233,7 @@ class PetUpdateTest {
     private long createPet(String name) throws Exception {
         long shelterId = shelterRepository.save(new Shelter("Test Shelter", "Chennai")).getId();
         return send(post("/api/v1/pets")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "admin@petportal.local")
+                        .header("Authorization", bearer("admin@petportal.local"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

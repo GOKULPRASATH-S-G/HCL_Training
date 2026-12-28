@@ -1,16 +1,25 @@
 package com.petportal.service;
 
-import com.petportal.dto.AdoptionDtos.ApplicationResponse;
-import com.petportal.dto.AdoptionDtos.SubmitApplicationRequest;
 import com.petportal.common.exception.BusinessRuleViolationException;
 import com.petportal.common.exception.OwnershipViolationException;
 import com.petportal.common.exception.ResourceNotFoundException;
+import com.petportal.common.exception.UnauthenticatedException;
+import com.petportal.dto.AdoptionDtos.ApplicationResponse;
+import com.petportal.dto.AdoptionDtos.SubmitApplicationRequest;
+import com.petportal.dto.PageResponse;
+import com.petportal.model.AdoptionApplication;
+import com.petportal.model.AdoptionCertificate;
+import com.petportal.model.AppUser;
+import com.petportal.model.ApplicationStatus;
+import com.petportal.model.HomeVisit;
 import com.petportal.model.Owner;
-import com.petportal.repository.OwnerRepository;
 import com.petportal.model.Pet;
-import com.petportal.repository.PetRepository;
-import com.petportal.common.web.CurrentUserProvider;
 import com.petportal.model.Role;
+import com.petportal.repository.AdoptionApplicationRepository;
+import com.petportal.repository.AppUserRepository;
+import com.petportal.repository.OwnerRepository;
+import com.petportal.repository.PetRepository;
+import com.petportal.security.AuthenticatedUser;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
@@ -19,17 +28,17 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.petportal.model.AdoptionApplication;
-import com.petportal.model.AdoptionCertificate;
-import com.petportal.model.ApplicationStatus;
-import com.petportal.model.HomeVisit;
-import com.petportal.repository.AdoptionApplicationRepository;
 
 /** FR2-FR4: applications, review, home visits and approval. Logs contain IDs only, never personal data. */
 @Service
 public class AdoptionService {
+
+    public static final String DEFAULT_SORT_PROPERTY = "createdAt";
+    private static final List<String> ALLOWED_SORT_PROPERTIES = List.of("createdAt", "status");
+    private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, DEFAULT_SORT_PROPERTY);
 
     private static final Logger log = LoggerFactory.getLogger(AdoptionService.class);
     private static final Set<ApplicationStatus> OPEN_STATUSES = EnumSet.of(
@@ -40,46 +49,53 @@ public class AdoptionService {
     private final AdoptionApplicationRepository applicationRepository;
     private final PetRepository petRepository;
     private final OwnerRepository ownerRepository;
-    private final CurrentUserProvider currentUserProvider;
+    private final AppUserRepository appUserRepository;
 
     public AdoptionService(AdoptionApplicationRepository applicationRepository, PetRepository petRepository,
-            OwnerRepository ownerRepository, CurrentUserProvider currentUserProvider) {
+            OwnerRepository ownerRepository, AppUserRepository appUserRepository) {
         this.applicationRepository = applicationRepository;
         this.petRepository = petRepository;
         this.ownerRepository = ownerRepository;
-        this.currentUserProvider = currentUserProvider;
+        this.appUserRepository = appUserRepository;
     }
 
     @Transactional
-    public ApplicationResponse submit(SubmitApplicationRequest request) {
-        currentUserProvider.currentUser()
-                .filter(user -> user.getRole() == Role.ADOPTER)
-                .ifPresent(adopter -> {
-                    if (!request.applicantEmail().trim().equalsIgnoreCase(adopter.getEmail())) {
-                        throw new OwnershipViolationException(
-                                "Adopters may only submit applications using their own email address.");
-                    }
-                });
+    public ApplicationResponse submit(Long userId, SubmitApplicationRequest request) {
+        if (userId == null) {
+            throw new UnauthenticatedException("Authentication is required.");
+        }
+        AppUser caller = appUserRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", userId));
         Pet pet = petRepository.findById(request.petId())
                 .orElseThrow(() -> new ResourceNotFoundException("Pet", request.petId()));
         if (!pet.isOpenForAdoption()) {
             throw new BusinessRuleViolationException("Pet " + pet.getId() + " is not open for adoption");
         }
-        Owner applicant = ownerRepository.findByEmailIgnoreCase(request.applicantEmail())
-                .orElseGet(() -> ownerRepository.save(
-                        new Owner(request.applicantName(), request.applicantEmail(), request.applicantPhone())));
+        Owner applicant = ownerRepository.findByUserId(userId)
+                .orElseGet(() -> linkOrCreateOwner(caller));
         AdoptionApplication application = applicationRepository.save(
                 new AdoptionApplication(pet, applicant, request.homeDescription()));
         log.info("Application {} submitted for pet {}", application.getId(), pet.getId());
         return toResponse(application);
     }
 
+    private Owner linkOrCreateOwner(AppUser caller) {
+        return ownerRepository.findByEmailIgnoreCase(caller.getEmail())
+                .map(existing -> {
+                    existing.setUser(caller);
+                    return ownerRepository.save(existing);
+                })
+                .orElseGet(() -> ownerRepository.save(
+                        new Owner(caller.getFullName(), caller.getEmail(), caller.getPhone(), caller)));
+    }
+
     @Transactional(readOnly = true)
-    public Page<ApplicationResponse> list(ApplicationStatus status, Pageable pageable) {
+    public PageResponse<ApplicationResponse> list(ApplicationStatus status, Pageable pageable) {
+        Pageable normalized = PaginationSupport.normalize(pageable, ALLOWED_SORT_PROPERTIES, DEFAULT_SORT);
         Page<AdoptionApplication> page = (status == null)
-                ? applicationRepository.findAll(pageable)
-                : applicationRepository.findByStatus(status, pageable);
-        return page.map(this::toResponse);
+                ? applicationRepository.findAll(normalized)
+                : applicationRepository.findByStatus(status, normalized);
+        return PageResponse.from(page.map(this::toResponse));
     }
 
     @Transactional
@@ -119,8 +135,16 @@ public class AdoptionService {
     }
 
     @Transactional(readOnly = true)
-    public AdoptionCertificate certificate(Long applicationId) {
+    public ApplicationResponse get(Long applicationId, AuthenticatedUser caller) {
         AdoptionApplication application = findApplication(applicationId);
+        verifyStaffOrOwningAdopter(application, caller);
+        return toResponse(application);
+    }
+
+    @Transactional(readOnly = true)
+    public AdoptionCertificate certificate(Long applicationId, AuthenticatedUser caller) {
+        AdoptionApplication application = findApplication(applicationId);
+        verifyStaffOrOwningAdopter(application, caller);
         if (!application.isApproved()) {
             throw new BusinessRuleViolationException("A certificate is only issued for approved adoptions");
         }
@@ -133,6 +157,19 @@ public class AdoptionService {
                 .shelterName(pet.getShelter().getName())
                 .issuedAt(application.getDecidedAt())
                 .build();
+    }
+
+    private void verifyStaffOrOwningAdopter(AdoptionApplication application, AuthenticatedUser caller) {
+        if (caller.role() == Role.ADMIN || caller.role() == Role.SHELTER_STAFF) {
+            return;
+        }
+        if (caller.role() == Role.ADOPTER) {
+            AppUser ownerUser = application.getApplicant().getUser();
+            if (ownerUser != null && ownerUser.getId().equals(caller.id())) {
+                return;
+            }
+        }
+        throw new OwnershipViolationException("You do not have permission to access this application.");
     }
 
     private void rejectOtherOpenApplications(Long petId) {

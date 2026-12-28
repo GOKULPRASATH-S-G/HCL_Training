@@ -9,6 +9,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class PetLifecycleTest {
 
@@ -40,11 +42,16 @@ class PetLifecycleTest {
     }
 
     @Test
-    void statusCodesRoundTripAndUnknownCodesAreRejected() {
+    void statusCodesRoundTrip() {
         for (PetStatus status : List.of(PetStatus.AVAILABLE, PetStatus.RESERVED, PetStatus.ADOPTED)) {
             assertThat(PetStatus.fromCode(status.code())).isEqualTo(status);
         }
-        assertThatThrownBy(() -> PetStatus.fromCode("LOST"))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LOST", "PENDING", "available", ""})
+    void unknownStatusCodesAreRejectedWithInvalidRequest(String code) {
+        assertThatThrownBy(() -> PetStatus.fromCode(code))
                 .isInstanceOf(InvalidRequestException.class);
     }
 }

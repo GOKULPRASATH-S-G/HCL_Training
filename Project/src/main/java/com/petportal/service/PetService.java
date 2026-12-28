@@ -5,6 +5,7 @@ import com.petportal.repository.AppointmentRepository;
 import com.petportal.repository.VisitRecordRepository;
 import com.petportal.common.exception.BusinessRuleViolationException;
 import com.petportal.common.exception.ResourceNotFoundException;
+import com.petportal.dto.PageResponse;
 import com.petportal.dto.PetDtos.CreatePetRequest;
 import com.petportal.dto.PetDtos.PatchPetRequest;
 import com.petportal.dto.PetDtos.PetResponse;
@@ -13,11 +14,13 @@ import com.petportal.model.Shelter;
 import com.petportal.repository.ShelterRepository;
 import com.petportal.repository.VaccinationRepository;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.petportal.factory.PetProfileFactory;
@@ -28,6 +31,11 @@ import com.petportal.repository.PetRepository;
 
 @Service
 public class PetService {
+
+    private static final String DEFAULT_SORT_PROPERTY = "id";
+    private static final List<String> ALLOWED_SORT_PROPERTIES = List.of("name", "species", "birthDate");
+    private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.ASC, DEFAULT_SORT_PROPERTY);
+    private static final String DELETE_BLOCKED_TEMPLATE = "Pet %d has %s history and cannot be deleted.";
 
     private final PetRepository petRepository;
     private final ShelterRepository shelterRepository;
@@ -59,11 +67,13 @@ public class PetService {
     }
 
     @Transactional(readOnly = true)
-    public Page<PetResponse> search(PetSpecies species, String statusCode, Pageable pageable) {
+    public PageResponse<PetResponse> search(PetSpecies species, String statusCode, Pageable pageable) {
+        Pageable normalized = PaginationSupport.normalize(pageable, ALLOWED_SORT_PROPERTIES, DEFAULT_SORT);
         PetStatus status = (statusCode == null || statusCode.isBlank())
                 ? null
                 : PetStatus.fromCode(statusCode.trim().toUpperCase(Locale.ROOT));
-        return petRepository.search(species, status, pageable).map(this::toResponse);
+        Page<PetResponse> page = petRepository.search(species, status, normalized).map(this::toResponse);
+        return PageResponse.from(page);
     }
 
     @Transactional(readOnly = true)
@@ -103,16 +113,16 @@ public class PetService {
     public void delete(Long id) {
         Pet pet = findPetOrThrow(id);
         if (adoptionApplicationRepository.existsByPetId(id) || !pet.isOpenForAdoption() || pet.getOwner() != null) {
-            throw new BusinessRuleViolationException("Pet " + id + " has adoption history and cannot be deleted.");
+            throw new BusinessRuleViolationException(DELETE_BLOCKED_TEMPLATE.formatted(id, "adoption"));
         }
         if (appointmentRepository.existsByPetId(id)) {
-            throw new BusinessRuleViolationException("Pet " + id + " has appointment history and cannot be deleted.");
+            throw new BusinessRuleViolationException(DELETE_BLOCKED_TEMPLATE.formatted(id, "appointment"));
         }
         if (visitRecordRepository.existsByPetId(id)) {
-            throw new BusinessRuleViolationException("Pet " + id + " has visit record history and cannot be deleted.");
+            throw new BusinessRuleViolationException(DELETE_BLOCKED_TEMPLATE.formatted(id, "visit record"));
         }
         if (vaccinationRepository.existsByPetId(id)) {
-            throw new BusinessRuleViolationException("Pet " + id + " has vaccination history and cannot be deleted.");
+            throw new BusinessRuleViolationException(DELETE_BLOCKED_TEMPLATE.formatted(id, "vaccination"));
         }
         petRepository.delete(pet);
     }

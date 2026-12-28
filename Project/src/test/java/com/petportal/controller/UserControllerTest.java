@@ -27,10 +27,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import com.petportal.common.web.DemoUserInterceptor;
 import com.petportal.model.AppUser;
 import com.petportal.model.Role;
 import com.petportal.repository.AppUserRepository;
+import com.petportal.security.JwtService;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -54,6 +54,9 @@ class UserControllerTest {
     @Autowired
     private VetRepository vetRepository;
 
+    @Autowired
+    private JwtService jwtService;
+
     private Shelter shelter;
     private Vet vet;
 
@@ -70,7 +73,7 @@ class UserControllerTest {
         String email = "kiran." + UUID.randomUUID().toString().substring(0, 8) + "@petportal.local";
 
         String createdJson = mockMvc.perform(post("/api/v1/users")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ADMIN_EMAIL)
+                        .header("Authorization", bearer(ADMIN_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -91,13 +94,13 @@ class UserControllerTest {
         long userId = objectMapper.readTree(createdJson).get("id").asLong();
 
         mockMvc.perform(get("/api/v1/users/{id}", userId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ADMIN_EMAIL))
+                        .header("Authorization", bearer(ADMIN_EMAIL)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(userId))
                 .andExpect(jsonPath("$.email").value(email));
 
         mockMvc.perform(get("/api/v1/users")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ADMIN_EMAIL)
+                        .header("Authorization", bearer(ADMIN_EMAIL))
                         .param("role", "SHELTER_STAFF")
                         .param("size", "50"))
                 .andExpect(status().isOk())
@@ -105,7 +108,7 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.content[*].role", not(hasItem("ADMIN"))));
 
         mockMvc.perform(put("/api/v1/users/{id}", userId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ADMIN_EMAIL)
+                        .header("Authorization", bearer(ADMIN_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -122,7 +125,7 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.shelterId").doesNotExist());
 
         mockMvc.perform(patch("/api/v1/users/{id}", userId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ADMIN_EMAIL)
+                        .header("Authorization", bearer(ADMIN_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -135,11 +138,11 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.vetId").value(vet.getId()));
 
         mockMvc.perform(delete("/api/v1/users/{id}", userId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ADMIN_EMAIL))
+                        .header("Authorization", bearer(ADMIN_EMAIL)))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/v1/users/{id}", userId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ADMIN_EMAIL))
+                        .header("Authorization", bearer(ADMIN_EMAIL)))
                 .andExpect(status().isNotFound());
     }
 
@@ -149,11 +152,11 @@ class UserControllerTest {
                 .andExpect(status().isUnauthorized());
 
         mockMvc.perform(get("/api/v1/users")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, STAFF_EMAIL))
+                        .header("Authorization", bearer(STAFF_EMAIL)))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/api/v1/users")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ADMIN_EMAIL)
+                        .header("Authorization", bearer(ADMIN_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -165,7 +168,7 @@ class UserControllerTest {
                 .andExpect(status().isConflict());
 
         mockMvc.perform(post("/api/v1/users")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ADMIN_EMAIL)
+                        .header("Authorization", bearer(ADMIN_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -178,7 +181,7 @@ class UserControllerTest {
     }
 
     @Test
-    void openApiExposesUsersTagAndDemoUserHeader() throws Exception {
+    void openApiExposesUsersTagAndBearerSecurityScheme() throws Exception {
         String json = mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
@@ -186,7 +189,12 @@ class UserControllerTest {
         JsonNode root = objectMapper.readTree(json);
         JsonNode listUsers = root.at("/paths/~1api~1v1~1users/get");
         assertThat(listUsers.path("tags").toString()).contains("Users");
-        assertThat(listUsers.path("parameters").toString()).contains(DemoUserInterceptor.DEMO_USER_HEADER);
+        assertThat(root.at("/components/securitySchemes/bearerAuth/scheme").asText()).isEqualTo("bearer");
+    }
+
+    private String bearer(String email) {
+        AppUser user = appUserRepository.findByEmailIgnoreCase(email).orElseThrow();
+        return "Bearer " + jwtService.generateAccessToken(user);
     }
 
     private void ensureUser(String email, String fullName, Role role, Vet vetRef, Shelter shelterRef) {

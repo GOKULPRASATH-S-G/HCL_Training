@@ -4,15 +4,18 @@ import com.petportal.common.exception.BusinessRuleViolationException;
 import com.petportal.common.exception.ResourceNotFoundException;
 import com.petportal.model.Shelter;
 import com.petportal.repository.ShelterRepository;
+import com.petportal.dto.PageResponse;
 import com.petportal.dto.UserDtos.CreateUserRequest;
 import com.petportal.dto.UserDtos.PatchUserRequest;
 import com.petportal.dto.UserDtos.UpdateUserRequest;
 import com.petportal.dto.UserDtos.UserResponse;
 import com.petportal.model.Vet;
 import com.petportal.repository.VetRepository;
+import java.util.List;
 import java.util.Locale;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.petportal.model.AppUser;
@@ -22,6 +25,11 @@ import com.petportal.repository.AppUserRepository;
 /** CRUD operations for demo role-assignment users. */
 @Service
 public class UserService {
+
+    public static final String DEFAULT_SORT_PROPERTY = "id";
+    private static final List<String> ALLOWED_SORT_PROPERTIES =
+            List.of("id", "email", "fullName", "role", "createdAt");
+    private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.ASC, DEFAULT_SORT_PROPERTY);
 
     private final AppUserRepository appUserRepository;
     private final VetRepository vetRepository;
@@ -36,8 +44,10 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public Page<UserResponse> search(Role role, Pageable pageable) {
-        return appUserRepository.search(role, pageable).map(this::toResponse);
+    public PageResponse<UserResponse> search(Role role, Pageable pageable) {
+        Pageable normalized = PaginationSupport.normalize(pageable, ALLOWED_SORT_PROPERTIES, DEFAULT_SORT);
+        Page<UserResponse> page = appUserRepository.search(role, normalized).map(this::toResponse);
+        return PageResponse.from(page);
     }
 
     @Transactional(readOnly = true)

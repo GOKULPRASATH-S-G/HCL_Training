@@ -31,9 +31,11 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import com.petportal.config.SecurityConfig;
 import com.petportal.model.AppUser;
 import com.petportal.model.Role;
 import com.petportal.repository.AppUserRepository;
+import com.petportal.security.JwtService;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -66,6 +68,9 @@ class RoleAccessTest {
     @Autowired
     private PetRepository petRepository;
 
+    @Autowired
+    private JwtService jwtService;
+
     private Shelter shelter;
     private Vet vet;
 
@@ -82,19 +87,22 @@ class RoleAccessTest {
     }
 
     @Test
-    void missingOrUnknownHeaderOnProtectedEndpointReturns401ProblemDetail() throws Exception {
+    void missingOrInvalidTokenOnProtectedEndpointReturns401ProblemDetail() throws Exception {
         mockMvc.perform(get("/api/v1/reports/adoptions/summary"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(SecurityConfig.UNAUTHORIZED_TYPE))
+                .andExpect(jsonPath("$.title").value("Authentication required"))
                 .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.detail").value("Send the X-Demo-User header with a known user email."));
+                .andExpect(jsonPath("$.detail").value("A valid access token is required."));
 
         mockMvc.perform(get("/api/v1/adoptions")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, "nobody@petportal.local"))
+                        .header("Authorization", "Bearer not.a.valid.jwt"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(SecurityConfig.UNAUTHORIZED_TYPE))
                 .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.detail").value("Send the X-Demo-User header with a known user email."));
+                .andExpect(jsonPath("$.detail").value("A valid access token is required."));
     }
 
     @Test
@@ -116,46 +124,48 @@ class RoleAccessTest {
                 LocalDate.of(2023, 2, 1), null, Set.of("calm"), shelter));
 
         String appBody = mockMvc.perform(post("/api/v1/adoptions")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ASHA_EMAIL)
+                        .header("Authorization", bearer(ASHA_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "petId": %d,
-                                  "applicantName": "Asha Raman",
-                                  "applicantEmail": "%s",
-                                  "applicantPhone": "+91 98765 43210",
                                   "homeDescription": "Fenced yard and family at home"
                                 }
-                                """.formatted(pet.getId(), ASHA_EMAIL)))
+                                """.formatted(pet.getId())))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         long appId = objectMapper.readTree(appBody).get("id").asLong();
 
         mockMvc.perform(post("/api/v1/adoptions/{id}/approve", appId)
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ASHA_EMAIL))
+                        .header("Authorization", bearer(ASHA_EMAIL)))
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(SecurityConfig.FORBIDDEN_TYPE))
+                .andExpect(jsonPath("$.title").value("Access denied"))
                 .andExpect(jsonPath("$.status").value(403))
-                .andExpect(jsonPath("$.detail").value("Your role cannot perform this action."));
+                .andExpect(jsonPath("$.detail").value("You do not have permission to perform this action."));
 
         mockMvc.perform(get("/api/v1/reports/adoptions/summary")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, STAFF_EMAIL))
+                        .header("Authorization", bearer(STAFF_EMAIL)))
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value(SecurityConfig.FORBIDDEN_TYPE))
+                .andExpect(jsonPath("$.title").value("Access denied"))
                 .andExpect(jsonPath("$.status").value(403))
-                .andExpect(jsonPath("$.detail").value("Your role cannot perform this action."));
+                .andExpect(jsonPath("$.detail").value("You do not have permission to perform this action."));
 
         mockMvc.perform(get("/api/v1/reports/adoptions/summary")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ADMIN_EMAIL))
+                        .header("Authorization", bearer(ADMIN_EMAIL)))
                 .andExpect(status().isOk());
     }
 
     @Test
     void adopterOwnershipRulesAreEnforcedForApplicationsAppointmentsAndVisits() throws Exception {
-        Owner ashaOwner = ownerRepository.findByEmailIgnoreCase(ASHA_EMAIL)
-                .orElseGet(() -> ownerRepository.save(new Owner("Asha Raman", ASHA_EMAIL, "+91 98765 43210")));
-        Owner otherOwner = ownerRepository.findByEmailIgnoreCase(OTHER_ADOPTER_EMAIL)
-                .orElseGet(() -> ownerRepository.save(new Owner("Other Adopter", OTHER_ADOPTER_EMAIL, "+91 90000 12345")));
+        AppUser ashaUser = appUserRepository.findByEmailIgnoreCase(ASHA_EMAIL).orElseThrow();
+        AppUser otherUser = appUserRepository.findByEmailIgnoreCase(OTHER_ADOPTER_EMAIL).orElseThrow();
+
+        Owner ashaOwner = linkOrCreateOwner(ashaUser, "Asha Raman", "+91 98765 43210");
+        Owner otherOwner = linkOrCreateOwner(otherUser, "Other Adopter", "+91 90000 12345");
 
         Pet availablePet = petRepository.save(new Pet("OpenCat", PetSpecies.CAT, "DSH",
                 LocalDate.of(2024, 1, 10), null, Set.of("curious"), shelter));
@@ -170,57 +180,52 @@ class RoleAccessTest {
         otherPet.markAdopted(otherOwner);
         otherPet = petRepository.save(otherPet);
 
-        // ADOPTER submits an application with someone else's email -> 403
+        // ADOPTER submits an application -> applicant is derived from caller's linked Owner
         mockMvc.perform(post("/api/v1/adoptions")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ASHA_EMAIL)
+                        .header("Authorization", bearer(ASHA_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "petId": %d,
-                                  "applicantName": "Someone Else",
-                                  "applicantEmail": "%s",
-                                  "applicantPhone": "+91 98765 43210",
                                   "homeDescription": "Apartment near park"
                                 }
-                                """.formatted(availablePet.getId(), OTHER_ADOPTER_EMAIL)))
-                .andExpect(status().isForbidden());
+                                """.formatted(availablePet.getId())))
+                .andExpect(status().isCreated());
 
         Instant slot1 = Instant.now().plus(10, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
         Instant slot2 = Instant.now().plus(11, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
 
         // ADOPTER books for another owner's pet -> 403
         mockMvc.perform(post("/api/v1/appointments")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ASHA_EMAIL)
+                        .header("Authorization", bearer(ASHA_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "petId": %d,
-                                  "ownerId": %d,
                                   "vetId": %d,
                                   "scheduledAt": "%s",
                                   "reason": "Checkup"
                                 }
-                                """.formatted(otherPet.getId(), otherOwner.getId(), vet.getId(), slot1)))
+                                """.formatted(otherPet.getId(), vet.getId(), slot1)))
                 .andExpect(status().isForbidden());
 
         // ADOPTER books for their own pet -> 201
         mockMvc.perform(post("/api/v1/appointments")
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ASHA_EMAIL)
+                        .header("Authorization", bearer(ASHA_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "petId": %d,
-                                  "ownerId": %d,
                                   "vetId": %d,
                                   "scheduledAt": "%s",
                                   "reason": "Wellness visit"
                                 }
-                                """.formatted(ashaPet.getId(), ashaOwner.getId(), vet.getId(), slot2)))
+                                """.formatted(ashaPet.getId(), vet.getId(), slot2)))
                 .andExpect(status().isCreated());
 
         // VETERINARIAN records a visit -> 201
         mockMvc.perform(post("/api/v1/pets/{petId}/visits", ashaPet.getId())
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, VET_EMAIL)
+                        .header("Authorization", bearer(VET_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"vetId": %d, "notes": "Healthy checkup"}
@@ -229,53 +234,46 @@ class RoleAccessTest {
 
         // ADOPTER views visits for their own pet -> 200; for another owner's pet -> 403
         mockMvc.perform(get("/api/v1/pets/{petId}/visits", ashaPet.getId())
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ASHA_EMAIL))
+                        .header("Authorization", bearer(ASHA_EMAIL)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].notes").value("Healthy checkup"));
 
         mockMvc.perform(get("/api/v1/pets/{petId}/visits", otherPet.getId())
-                        .header(DemoUserInterceptor.DEMO_USER_HEADER, ASHA_EMAIL))
+                        .header("Authorization", bearer(ASHA_EMAIL)))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    void openApiAddsDemoUserHeaderOnlyToProtectedOperations() throws Exception {
+    void openApiExposesBearerJwtSecurityScheme() throws Exception {
         String json = mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
-        JsonNode paths = objectMapper.readTree(json).get("paths");
-
-        JsonNode publicPetsGet = paths.get("/api/v1/pets").get("get");
-        assertThat(hasHeader(publicPetsGet, DemoUserInterceptor.DEMO_USER_HEADER)).isFalse();
-
-        JsonNode publicPetByIdGet = paths.get("/api/v1/pets/{id}").get("get");
-        assertThat(hasHeader(publicPetByIdGet, DemoUserInterceptor.DEMO_USER_HEADER)).isFalse();
-
-        JsonNode protectedPetsPost = paths.get("/api/v1/pets").get("post");
-        assertThat(hasHeader(protectedPetsPost, DemoUserInterceptor.DEMO_USER_HEADER)).isTrue();
-
-        JsonNode protectedSummaryGet = paths.get("/api/v1/reports/adoptions/summary").get("get");
-        assertThat(hasHeader(protectedSummaryGet, DemoUserInterceptor.DEMO_USER_HEADER)).isTrue();
+        JsonNode root = objectMapper.readTree(json);
+        JsonNode bearerScheme = root.at("/components/securitySchemes/bearerAuth");
+        assertThat(bearerScheme.path("type").asText()).isEqualTo("http");
+        assertThat(bearerScheme.path("scheme").asText()).isEqualTo("bearer");
+        assertThat(bearerScheme.path("bearerFormat").asText()).isEqualTo("JWT");
     }
 
-    private boolean hasHeader(JsonNode operation, String headerName) {
-        JsonNode params = operation.get("parameters");
-        if (params == null || !params.isArray()) {
-            return false;
-        }
-        for (JsonNode param : params) {
-            if ("header".equals(param.path("in").asText())
-                    && headerName.equalsIgnoreCase(param.path("name").asText())) {
-                return true;
-            }
-        }
-        return false;
+    private String bearer(String email) {
+        AppUser user = appUserRepository.findByEmailIgnoreCase(email).orElseThrow();
+        return "Bearer " + jwtService.generateAccessToken(user);
     }
 
     private void ensureUser(String email, String fullName, Role role, Vet assignedVet, Shelter assignedShelter) {
         if (appUserRepository.findByEmailIgnoreCase(email).isEmpty()) {
             appUserRepository.save(new AppUser(email, fullName, role, assignedVet, assignedShelter));
         }
+    }
+
+    private Owner linkOrCreateOwner(AppUser user, String fullName, String phone) {
+        return ownerRepository.findByUserId(user.getId())
+                .orElseGet(() -> ownerRepository.findByEmailIgnoreCase(user.getEmail())
+                        .map(existing -> {
+                            existing.setUser(user);
+                            return ownerRepository.save(existing);
+                        })
+                        .orElseGet(() -> ownerRepository.save(new Owner(fullName, user.getEmail(), phone, user))));
     }
 }

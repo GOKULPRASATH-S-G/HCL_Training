@@ -1,0 +1,3 @@
+app:
+  jwt:
+    secret: phase3-test-only-jwt-signing-secret-key-at-least-32-bytes

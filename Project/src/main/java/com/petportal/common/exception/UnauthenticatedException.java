@@ -1,6 +1,6 @@
 package com.petportal.common.exception;
 
-/** Missing or unknown X-Demo-User header on a protected endpoint (401). */
+/** Unauthenticated request or invalid/missing credentials or token (401). */
 public class UnauthenticatedException extends RuntimeException {
 
     public UnauthenticatedException(String message) {
